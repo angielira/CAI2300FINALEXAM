@@ -26,3 +26,6 @@ Sources:
 
 ## Camera note
 `getUserMedia` only works on secure origins (HTTPS or localhost), and Netlify is HTTPS by default.
+
+## Person segmentation files (2026-12-11)
+`vendor/mediapipe-tasks-vision-1.3.0/` (MediaPipe Tasks Vision, ~17 MB with LICENSE and NOTICE) is published like every other file (the build copies the whole repo into `_site/`). The existing headers already serve `vision_wasm_internal.wasm` as `application/wasm` and everything under `/vendor/*` with a one-year immutable cache, which is why the folder name carries the version: a new version gets a new folder. The model comes from storage.googleapis.com and needs no Netlify setting. After deploying: open the site, analyse a photo, and check the result panel says "Found by: Person model (AI)" (the first photo shows "Loading the person model").

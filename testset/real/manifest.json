@@ -1,0 +1,64 @@
+{
+  "about": "Real photos of people, for the check the synthetic sets cannot make: in a real room, is the outline the person and not an object? Each entry records the file, where it came from and the consent or licence, the expected ballet pose if any, and a person box drawn by hand (by Atlas, looking at the photo, never from the app's output) as fractions of the width and height [x0, y0, x1, y1]. For a photo of a person, the check passes when the outline's bounding box overlaps the person box with IoU >= iouPass and the outline's centre of mass lies inside the person box. Never tune the pipeline on these photos; add photos, then report. For a photo with no one in it (\"expect\": \"no-person\"), the check passes only when the app answers \"No dancer found\" from the person model, not with an outline of furniture.",
+  "check": "the outline is the person, not an object",
+  "iouPass": 0.5,
+  "images": [
+    {
+      "file": "real-astronaut-eileen-collins.jpg",
+      "title": "Astronaut Eileen Collins, portrait (NASA)",
+      "source": "NASA Great Images database (https://flic.kr/p/r9qvLn), the copy shipped as skimage.data.astronaut() in scikit-image 0.26.0, converted from PNG to JPEG (quality 90), 512 x 512",
+      "licence": "Public domain (NASA): no known copyright restrictions",
+      "consent": "Public-domain image of a public figure, used as published",
+      "expectedPose": null,
+      "personBox": [
+        0.02,
+        0.02,
+        0.74,
+        1.0
+      ],
+      "objects": "US flag at the left edge, a space-shuttle model at the right, a dark helmet she holds against her body at the bottom right",
+      "check": "the outline is the person, not an object (not the flag, not the shuttle model)"
+    },
+    {
+      "file": "real-cameraman-tripod.jpg",
+      "title": "Man filming with a camera on a tripod, outdoors (grayscale)",
+      "source": "Photograph by Lav Varshney, the copy shipped as skimage.data.camera() in scikit-image 0.26.0 (the 2020 replacement of the old cameraman image), converted from PNG to JPEG (quality 92), 512 x 512",
+      "licence": "CC0 (public-domain dedication) by the photographer",
+      "consent": "CC0 photo, used as published",
+      "expectedPose": null,
+      "personBox": [
+        0.0,
+        0.12,
+        0.65,
+        1.0
+      ],
+      "objects": "a tripod and video camera he touches (thin metal legs to the bottom edge), buildings on the horizon",
+      "check": "the outline is the person, not an object (not the tripod)"
+    },
+    {
+      "file": "real-empty-living-room.jpg",
+      "title": "Angie's living room, nobody in it",
+      "source": "Angie Lira, her own phone photo (iPhone, 1512 x 2016 after applying the EXIF rotation). Before committing: EXIF metadata removed (it held only the orientation, no location), and a small framed photo of two people on the TV stand at the left (pixels x 120-245, y 1000-1285) blurred beyond recognition, because they did not consent to a public repository",
+      "licence": "Angie Lira's own photo",
+      "consent": "Angie Lira consented to her photos being used in the paper and in this public repository (December 2026).",
+      "expect": "no-person",
+      "expectedPose": null,
+      "personBox": null,
+      "objects": "a dark TV on a white stand at the left edge, a tall leaning mirror, four bar stools, open suitcases and clothes on the floor, a kitchen counter",
+      "check": "no dancer found, and no outline of the TV, the suitcases or the stools"
+    },
+    {
+      "file": "angie-living-room.jpg",
+      "status": "awaiting-photo",
+      "title": "Angie standing in her living room (the photo that started this change)",
+      "source": "Angie Lira, her own phone photo, original file (not a screenshot), straight from the phone",
+      "licence": "Angie Lira's own photo",
+      "consent": "Angie Lira consented to this photo being used in the paper and in this public repository (December 2026).",
+      "expectedPose": null,
+      "personBox": null,
+      "objects": "the same room as real-empty-living-room.jpg: a dark TV on a stand, a mirror, bar stools, suitcases",
+      "check": "the outline is Angie, not the TV or other furniture (the brightness-only app outlined the TV)",
+      "howToAdd": "Save the original as testset/real/angie-living-room.jpg (rename .jpeg/.heic exports to a JPEG). Remove the \"status\" line, set \"personBox\" by hand from the photo (fractions [x0, y0, x1, y1] of the width and height around her whole body, never from the app's output), set \"expectedPose\" to a pose id from testset/manifest.json names if she is doing one (else null), then open How it works: the real-photos section runs it."
+    }
+  ]
+}

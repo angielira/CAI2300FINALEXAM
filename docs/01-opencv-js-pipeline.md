@@ -16,7 +16,22 @@ Sources:
 - `cv.getBuildInformation()` returns the build report; the first line contains the OpenCV version (shown in the app's status pill).
 - In this app opencv.js is loaded **once**, inside a Web Worker, with `importScripts()` (see 02).
 
+## Step zero: find the person with a model (person segmentation, 2026-12-11)
+Why: on a real phone photo of Angie in her living room (dark TV on a stand, chairs, suitcases, a dark wardrobe) the brightness pipeline outlined the TV. Her dark top and trousers were cut apart from her light face and arms by the single Otsu cut, so she became several small dark blobs, and the TV, one big dark blob, won the component score even with the edge penalty. A brightness threshold cannot tell a person from furniture; a model trained on people can.
+
+| Part | Choice | Why |
+|---|---|---|
+| Library | MediaPipe Tasks Vision **1.3.0** (npm `@mediapipe/tasks-vision`, Apache-2.0), self-hosted in `vendor/mediapipe-tasks-vision-1.3.0/` | Only the model comes from Google; no CDN at run time. 1.3.0 ships `vision_bundle.js`, a classic-script (IIFE) build that defines `self.Vision`, so it loads with `importScripts` **in the existing classic worker**, next to OpenCV.js (the `.mjs` build would need a module worker, where `importScripts` for OpenCV.js does not work). Only `vision_wasm_internal.js/.wasm` (~15 MB) are needed: `useModule` defaults to false. |
+| Model | Google's selfie segmenter, float16, `https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite` (~250 KB) | Group C, Lab 18 "Person segmentation". A numbered path could not be checked from the sandbox, so `latest` is used. |
+| Where it runs | `shape.worker.js`: `loadPersonModel` (once, lazily on the first photo), `segmentPerson` (`ImageSegmenter.createFromOptions(fileset, {baseOptions: {modelAssetPath, delegate: 'CPU'}, runningMode: 'IMAGE', outputConfidenceMasks: true, outputCategoryMask: false})`, then `segment(imageData)` on the same ≤ 800 px ImageData OpenCV gets) | Off the main thread like OpenCV. The last confidence mask is the person; it is copied out (`getAsFloat32Array`) and `result.close()` frees MediaPipe's memory. |
+| Mask → silhouette | `js/pipeline.js` `selectFromPersonMask`: probability ≥ **0.5** → 255; `morphologyEx` close + open with the clean-up kernel; `connectedComponentsWithStats`, drop specks < 0.2 %; keep the **biggest** blob (no edge penalty: the model already said it is a person, and real people touch the frame edge) | Same morphology as the brightness path; then the existing contour, measurement, overlap and recognition steps. GrabCut, if on, refines it as before. |
+| No person | biggest blob < **1 %** of the photo (the smallest shape the app accepts anyway) → `{ok: false, reason: 'no-person'}` → "No dancer found" + tip (whole body in the frame) | **No fallback to brightness** when the model ran: in Angie's empty living room brightness outlines a suitcase. (Angie's rule, 2026-12-11.) |
+| Fallback | brightness pipeline below, labelled **less reliable**, only when the model could not load or run (`unavailable`, `still-loading` after 20 s, `failed`), or by choice (switch off, manual threshold), or for the app's own drawn samples (`drawnSample`) | Offline first visits and browsers without WebGL in workers still get a result. |
+| Recorded | `metrics.segmentation = {path: 'person model' or 'brightness', reason, personArea, modelMs}`; `result.segmentMs`, `result.opencvMs`, `result.ms` = both | Shown as "Found by" in the result panel, in the perf line, and per path on How it works. |
+| Offline | `sw.js` cache `ballet-poses-v10`: the vendor files and the model URL are cache-first, stored on first use (not at install) | |
+
 ## The pipeline (silhouette → outline → measures → score)
+With the person model, steps "Threshold" to "Split from furniture" below are replaced by step zero; the brightness pipeline is the fallback and the path for the drawn samples.
 | Step | Function(s) | Why |
 |---|---|---|
 | Read pixels | `cv.matFromImageData(imageData)` | In a worker there is no DOM, so `cv.imread(canvasId)` is not available; the worker draws the ImageBitmap on an OffscreenCanvas and reads `ImageData`. On the main thread `cv.imread(img)` does the same job. |
@@ -67,7 +82,7 @@ tendu-devant          77%     0.75       0.674   tendu-seconde       59%  PASS
 tendu-seconde         77%     0.69       9.222   tendu-devant        56%  PASS
 ```
 
-All 24 PASS (own pose 66–94 %, at least 19 points ahead of the runner-up; re-run 2026-12-11 after the median filter and person selection: still 66–94 %, margin ≥ 18 (tendu devant 77 % vs tendu à la seconde 59 %)). Note the matchShapes column: 7.6–8.9 for the *same* pose (développé devant, fifth en haut, grand jeté, tendu à la seconde).
+(2026-12-11: `pipeline_check.py` now also runs part 2, the person-model step fed a synthetic probability map of each sample: 24/24 PASS; an empty map gives "no dancer found" and no map gives the same brightness outline.) All 24 PASS (own pose 66–94 %, at least 19 points ahead of the runner-up; re-run 2026-12-11 after the median filter and person selection: still 66–94 %, margin ≥ 18 (tendu devant 77 % vs tendu à la seconde 59 %)). Note the matchShapes column: 7.6–8.9 for the *same* pose (développé devant, fifth en haut, grand jeté, tendu à la seconde).
 
 **Why overlap, not Hu moments:** the first sample set (a salsa dip and one styling pose, 2026-11-22) separated fine with `matchShapes`. With thin-limbed poses (four salsa styling poses, then 16 ballet poses) it failed: Hu moments 5–7 are close to zero and flip sign between near-identical poses (hip-hand: 8.05 for the *same* pose, while two *different* poses scored 0.32). Even the first four Hu moments could not separate the poses, because thin arms barely change them. Aligned overlap separates them with a clear gap (same ≥ 0.71, different ≤ 0.48).
 
@@ -77,9 +92,11 @@ Score formula (same in Python and JS): `outline = clamp((overlap − 0.35) / (0.
 Every `cv.Mat`, `cv.MatVector` and every Mat returned by `contours.get(i)` lives in WebAssembly memory and must be freed with `.delete()`. The app registers each one with a tracker and frees all of them in a `finally` block, then reports "Mats still in memory: 0".
 
 ## Honest limits
-- Classic OpenCV sees outlines, not joints. Elbow/knee positions need deep-learning pose models (e.g. MediaPipe/OpenPose via `cv.dnn`), which are large and outside this exam's scope.
+- The person model finds *which pixels are a person*, nothing more. It was trained on people facing a phone camera, so a full-length dancer far away, a dark room or a leg at the frame edge can give a rougher mask, and objects held closely join the outline (the astronaut's helmet, the cameraman's camera).
+- The comparison is still OpenCV's outline, not joints. Elbow/knee positions need a pose-landmark model (e.g. MediaPipe Pose Landmarker), which this app does not use.
+- Drawn stick figures are not people to the model: pushed through it (`how-it-works.html?synthetic=model`) the original set scores 9/48 and the held-out set 11/48, so drawn photos use the brightness pipeline.
 - Clothes the same colour as the wall break the threshold; the manual slider helps.
-- Furniture is removed when it stands apart from the dancer, or when it touches her, reaches the frame edge and differs from her clothes by ≥ 30 gray levels. It still joins her outline when it is nearly as dark as her clothes (held-out low sofa: gap 11–23 levels) or touches her without reaching the frame edge (armchair, dining chair, potted plant).
+- Brightness fallback only: furniture is removed when it stands apart from the dancer, or when it touches her, reaches the frame edge and differs from her clothes by ≥ 30 gray levels. It still joins her outline when it is nearly as dark as her clothes (held-out low sofa: gap 11–23 levels) or touches her without reaching the frame edge (armchair, dining chair, potted plant).
 
 ## Evaluation of the noise and person-selection change (2026-12-11)
 Protocol: the held-out set (`tests/make_heldout.py`, 48 photos: 24 busy rooms in four new layouts, 8 noisy-dim, 8 specks, 8 busy-dim) was generated and frozen **before** the change; parameters (median 5, speck 0.2 %, edge penalty 0.25, split gap 30) were set once and checked only on `samples/` and the original 48; the held-out set was run only to report. Real browser (OpenCV.js 4.10, headless Chromium); the Python twin (`tests/evaluate_testset.py`) gives the same counts.
@@ -91,3 +108,19 @@ Protocol: the held-out set (`tests/make_heldout.py`, 48 photos: 24 busy rooms in
 | ms per photo (desktop browser) | 132 / 125 | 164 / 148 |
 
 The noise variants (noisy-dim, specks) were already 8/8 before and stay 8/8: the gain is from person selection.
+
+## Evaluation of person segmentation (2026-12-11)
+Protocol: parameters set once before any run (mask threshold 0.5, no-person rule 1 %, the existing clean-up kernel), checked only on the samples, the original 48 and the public real photos; the held-out set was only reported. A first design (model sees no one → fall back to brightness) was replaced by Angie's rule (model sees no one → "No dancer found") because of her empty-room photo, not because of any score. Real browser: OpenCV.js 4.10 + MediaPipe Tasks Vision 1.3.0 in headless Chromium.
+
+**The model used in testing:** the build sandbox could not reach storage.googleapis.com, so Playwright served a stand-in at the official URL: Google's `selfie_segmentation.tflite` from npm `@mediapipe/selfie_segmentation` 0.1.1675465747 (the selfiesegmentation_mlkit 256 × 256 network) with ImageSegmenter metadata added by MediaPipe's metadata writer (`tests/browser/make_model_fixture.py`). Without the metadata ImageSegmenter refuses it ("requires specifying NormalizationOptions metadata"). The exact downloaded `selfie_segmenter.tflite` was not exercised.
+
+| | before (brightness only, 254fa77) | after |
+|---|---|---|
+| Real photos (person model) | — | 3/3 checks (astronaut IoU 0.71, cameraman IoU 0.97, empty room "No dancer found"); with the model blocked 0/3 |
+| Original 48 (brightness pipeline) | 47/48 · 162 ms | 47/48 · 168 ms (same miss: mirrored arabesque) |
+| Held-out 48 (brightness pipeline) | 34/48 · 149 ms | 34/48 · 155 ms (same 14 misses) |
+| Original 48 through the person model (report only) | — | 9/48 · 163 ms (40 seen as a person, 8 "no dancer") |
+| Held-out 48 through the person model (report only) | — | 11/48 · 153 ms (36 seen, 12 "no dancer") |
+| Real photo, per photo | — | 86–129 ms (first photo after loading 288 ms); model load 0.35–0.6 s from a local server |
+
+Screenshot: `docs/img/person-model-outlines.jpg` (model: astronaut, cameraman, empty room; model blocked: astronaut, empty room).

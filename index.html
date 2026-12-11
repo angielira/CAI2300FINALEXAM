@@ -153,6 +153,8 @@
         </div>
       </label>
 
+      <label class="toggle"><input id="personModel" type="checkbox" checked><span class="switch" aria-hidden="true"></span>
+        <span>Find me with the person model <small>(on-device AI; off = brightness only)</small></span></label>
       <label class="toggle"><input id="grabcut" type="checkbox"><span class="switch" aria-hidden="true"></span>
         <span>Refine edges with GrabCut <small>(slower, better on busy walls)</small></span></label>
       <label class="toggle"><input id="ghost" type="checkbox" checked><span class="switch" aria-hidden="true"></span>
@@ -172,7 +174,7 @@
           <svg class="slippers slippers-empty" viewBox="0 0 72 48" aria-hidden="true" focusable="false"><use href="#slippers"/></svg>
           <p>Your outlined shape appears here.</p>
         </div>
-        <div class="working" id="working" hidden><div class="spinner"></div><span>OpenCV is looking…</span></div>
+        <div class="working" id="working" hidden><div class="spinner"></div><span id="working-text" role="status">Finding the dancer…</span></div>
       </div>
 
       <div class="score-row" id="score-row" hidden>

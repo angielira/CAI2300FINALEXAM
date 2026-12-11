@@ -4,6 +4,14 @@
  * Loads OpenCV.js (OpenCV compiled to WebAssembly) ONCE, then runs every analysis
  * off the main thread so the page never freezes. Always answers: every request
  * gets either a "result" or an "error" message, never silence.
+ *
+ * Person segmentation (first way to find the dancer): MediaPipe Tasks Vision's ImageSegmenter
+ * with Google's selfie segmenter model, also in this worker. The library (classic-script build
+ * and its WebAssembly) is self-hosted in vendor/; only the model file comes from Google's
+ * storage. It loads lazily, on the first photo. If it cannot load or run (offline first visit,
+ * blocked, no WebGL in workers) the pipeline falls back to the brightness path, labelled less
+ * reliable. If it runs and sees no person, the answer is "no dancer found" (no fallback).
+ * Photos never leave the device.
  */
 'use strict';
 
@@ -17,6 +25,17 @@ const OPENCV_URLS = [
 ];
 
 importScripts('js/pipeline.js');
+
+// MediaPipe Tasks Vision 1.3.0 (npm @mediapipe/tasks-vision, Apache-2.0), self-hosted.
+const MEDIAPIPE_DIR = 'vendor/mediapipe-tasks-vision-1.3.0/';
+// Google's selfie segmenter (float16, 256 x 256 input, ~250 KB). Cached by sw.js after the first download.
+const PERSON_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
+const MODEL_WAIT_MS = 20000;   // a photo waits at most this long for the model, then uses brightness (load continues)
+
+let segmenter = null;          // MediaPipe ImageSegmenter once loaded
+let modelState = 'idle';       // idle | loading | ready | failed
+let modelError = null;
+let modelLoading = null;
 
 let ready = false;
 let loadedFrom = null;
@@ -78,6 +97,65 @@ function bitmapToImageData(bitmap) {
   return ctx.getImageData(0, 0, w, h);
 }
 
+/** Load MediaPipe + the selfie segmenter once (lazily: on the first photo). Never throws. */
+function loadPersonModel() {
+  if (modelLoading) return modelLoading;
+  modelState = 'loading';
+  post({ type: 'status', state: 'model-loading' });
+  const t0 = performance.now();
+  modelLoading = (async () => {
+    importScripts(MEDIAPIPE_DIR + 'vision_bundle.js');          // classic-script build: defines self.Vision
+    const fileset = {
+      wasmLoaderPath: new URL(MEDIAPIPE_DIR + 'vision_wasm_internal.js', self.location.href).href,
+      wasmBinaryPath: new URL(MEDIAPIPE_DIR + 'vision_wasm_internal.wasm', self.location.href).href,
+    };
+    segmenter = await self.Vision.ImageSegmenter.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: PERSON_MODEL_URL, delegate: 'CPU' },
+      runningMode: 'IMAGE',
+      outputConfidenceMasks: true,      // person probability per pixel (thresholded in pipeline.js)
+      outputCategoryMask: false,
+    });
+    modelState = 'ready';
+    post({ type: 'status', state: 'model-ready', ms: Math.round(performance.now() - t0) });
+  })().catch((err) => {
+    modelState = 'failed';
+    modelError = (err && err.message) || String(err);
+    segmenter = null;
+    post({ type: 'status', state: 'model-error', message: modelError });
+  });
+  return modelLoading;
+}
+
+/** The person model's answer for one photo: a probability mask, or the reason there is none. */
+async function segmentPerson(imageData, options) {
+  if (options.drawnSample) return { probabilities: null, status: 'drawn-sample', ms: null };   // the app's own drawings
+  if (options.personModel === false) return { probabilities: null, status: 'off', ms: null };
+  if (options.threshold != null) return { probabilities: null, status: 'manual-threshold', ms: null };
+  if (modelState !== 'ready' && modelState !== 'failed') {
+    const load = loadPersonModel();
+    await Promise.race([load, new Promise((r) => setTimeout(r, MODEL_WAIT_MS))]);
+  }
+  if (modelState === 'failed') return { probabilities: null, status: 'unavailable', ms: null, error: modelError };
+  if (modelState !== 'ready') return { probabilities: null, status: 'still-loading', ms: null };
+  const t0 = performance.now();
+  let result = null;
+  try {
+    result = segmenter.segment(imageData);
+    const masks = result.confidenceMasks || [];
+    if (!masks.length) return { probabilities: null, status: 'failed', ms: performance.now() - t0, error: 'no mask' };
+    const m = masks[masks.length - 1];                   // the person class (the only, or the last, mask)
+    if (m.width !== imageData.width || m.height !== imageData.height) {
+      return { probabilities: null, status: 'failed', ms: performance.now() - t0, error: 'mask size differs from the photo' };
+    }
+    const probabilities = new Float32Array(m.getAsFloat32Array());   // copy: the mask is freed below
+    return { probabilities, status: 'ok', ms: performance.now() - t0 };
+  } catch (err) {
+    return { probabilities: null, status: 'failed', ms: performance.now() - t0, error: (err && err.message) || String(err) };
+  } finally {
+    if (result && typeof result.close === 'function') result.close();   // frees MediaPipe's mask memory
+  }
+}
+
 const loading = loadOpenCV().catch((err) => {
   post({ type: 'status', state: 'error', message: err.message });
 });
@@ -93,7 +171,13 @@ self.onmessage = async (event) => {
   }
   try {
     const imageData = bitmapToImageData(msg.bitmap);
-    const result = self.PosePipeline.analyzeShape(imageData, msg.options || {}, msg.reference || null, msg.candidates || []);
+    const options = msg.options || {};
+    const segment = await segmentPerson(imageData, options);
+    const result = self.PosePipeline.analyzeShape(imageData, options, msg.reference || null, msg.candidates || [], segment);
+    result.modelState = modelState;
+    result.opencvMs = result.ms;                       // OpenCV.js alone
+    result.segmentMs = segment.ms == null ? 0 : segment.ms;   // person model alone (0 when not run)
+    result.ms = result.opencvMs + result.segmentMs;    // the whole analysis, as reported everywhere
     const mem = self.PosePipeline.memory;
     result.matsAlive = mem.allocated - mem.freed;      // should always be 0
     result.matsFreedTotal = mem.freed;

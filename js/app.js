@@ -37,10 +37,11 @@
 
   // ---------------------------------------------------------------- worker client (Forge)
   class VisionWorker {
-    constructor() { this.seq = 0; this.pending = new Map(); this.start(); }
+    constructor() { this.seq = 0; this.pending = new Map(); this.modelState = 'idle'; this.start(); }
 
     start() {
       cvReady = false;
+      this.modelState = 'idle';
       setStatus('loading', 'Loading OpenCV…');
       this.worker = new Worker('shape.worker.js');
       this.worker.onmessage = (e) => this.onMessage(e.data);
@@ -79,6 +80,20 @@
         } else if (msg.state === 'error') {
           clearTimeout(this.loadTimer);
           this.fail(msg.message);
+        } else if (msg.state === 'model-loading') {
+          // The person model loads lazily, on the first photo (~15 MB of WebAssembly + a 250 KB model).
+          this.modelState = 'loading';
+          $('working-text').textContent = 'Loading the person model (first photo only)…';
+          if (cvReady) setStatus('working', 'Loading person model…');
+        } else if (msg.state === 'model-ready') {
+          this.modelState = 'ready';
+          $('working-text').textContent = 'Finding the dancer…';
+        } else if (msg.state === 'model-error') {
+          this.modelState = 'failed';
+          $('working-text').textContent = 'Finding the dancer…';
+          showBanner('<strong>The person model could not load</strong>, so the app finds you by brightness instead: less reliable, works best against a plain wall. '
+            + `<small>${escapeHtml(msg.message || '')}</small>`, [], 'model');
+          autoHideBanner(8000);
         }
         return;
       }
@@ -137,10 +152,11 @@
   // ---------------------------------------------------------------- state
   const state = {
     blob: null,               // the current photo (kept so "Run again" can re-analyse)
+    drawnSample: false,       // true when the current photo is one of the app's drawn samples (brightness path)
     suggestedName: '',
     last: null,               // last successful result
     refs: [],
-    settings: { threshold: null, thresholdValue: 120, cleanup: 3, grabcut: false, ghost: true, autosave: true, refId: '',
+    settings: { threshold: null, thresholdValue: 120, cleanup: 3, grabcut: false, personModel: true, ghost: true, autosave: true, refId: '',
       level: 'beginner', unlockAll: false },
     // Progress is derived from the saved attempts (no extra store): slug -> best score, and the passed slugs.
     progress: { best: new Map(), passed: new Set() },
@@ -239,13 +255,24 @@
     $('empty').hidden = true;
   }
 
+  /** Which way the dancer was found, in words (metrics.segmentation from js/pipeline.js). */
+  function foundBy(seg) {
+    if (!seg) return 'Brightness (less reliable)';
+    if (seg.path === 'person model') return seg.reason === 'no-person' ? 'Person model (AI) · no person seen' : 'Person model (AI)';
+    if (seg.reason === 'drawn-sample') return 'Brightness · drawn sample';
+    const why = { off: 'model off', 'manual-threshold': 'manual threshold',
+      unavailable: 'model could not load', 'still-loading': 'model still loading', failed: 'model error' }[seg.reason];
+    return `Brightness (less reliable)${why ? ` · ${why}` : ''}`;
+  }
+
   function showMetrics(m) {
     const rows = [
+      ['Found by', foundBy(m.segmentation)],
       ['Shape size', `${m.width} × ${m.height}px`],
       ['Height ÷ width', m.aspect.toFixed(2)],
       ['Openness', `${Math.round((1 - m.solidity) * 100)}%`],
       ['Fills its box', `${Math.round(m.extent * 100)}%`],
-      ['Threshold', m.thresholdUsed == null ? 'auto' : m.thresholdUsed],
+      ['Threshold', m.segmentation && m.segmentation.path === 'person model' ? 'person ≥ 50%' : (m.thresholdUsed == null ? 'auto' : m.thresholdUsed)],
       ['Outline points', m.points],
     ];
     const dl = $('metrics');
@@ -293,9 +320,12 @@
   }
 
   // ---------------------------------------------------------------- analyse
-  async function analyze(blob, suggestedName = '') {
+  // drawnSample: the app's own drawn sample photos skip the person model (a drawing is not a photo of
+  // a person) and use the brightness pipeline, the way the references were made. Kept for re-runs.
+  async function analyze(blob, suggestedName = '', drawnSample = (blob === state.blob ? state.drawnSample : false)) {
     if (!blob) return;
     state.blob = blob;
+    state.drawnSample = !!drawnSample;
     state.suggestedName = suggestedName;
     state.busy = true; updateBusy();
     if (cvReady) setStatus('working', 'Working…');
@@ -306,6 +336,8 @@
         cleanup: state.settings.cleanup,
         threshold: state.settings.threshold,
         grabcut: state.settings.grabcut,
+        personModel: state.settings.personModel !== false,
+        drawnSample: state.drawnSample,
       };
       const reference = ref ? { points: ref.points, aspect: ref.aspect, solidity: ref.solidity } : null;
       const candidates = state.refs.map((r) => ({ id: r.id, name: r.name, points: r.points, aspect: r.aspect, solidity: r.solidity }));
@@ -315,8 +347,10 @@
         state.last = null;
         $('score-row').hidden = true; $('level-verdict').hidden = true; $('metrics').hidden = true; $('save-ref').hidden = true; $('ranking').hidden = true;
         $('canvas').classList.add('hidden'); $('empty').hidden = false;
-        $('empty').innerHTML = '<p><strong>No dancer found.</strong><br>Try a plainer wall, switch the threshold to Manual and move the slider, or turn on GrabCut.</p>';
-        $('perf').textContent = `Looked for ${Math.round(result.ms)} ms.`;
+        $('empty').innerHTML = result.reason === 'no-person'
+          ? '<p><strong>No dancer found.</strong><br>The person model saw no one in this photo. Stand in the frame with your whole body visible, head to pointed feet, a few steps from the camera, and try again.</p>'
+          : '<p><strong>No dancer found.</strong><br>Keep your whole body in the frame, try a plainer wall, switch the threshold to Manual and move the slider, or turn on GrabCut.</p>';
+        $('perf').textContent = `Looked for ${Math.round(result.ms)} ms (${foundBy(result.segmentation)}).`;
         return;
       }
       state.last = { ...result, refId: ref ? ref.id : null };
@@ -326,8 +360,9 @@
       showRanking(result.ranking);
       $('save-ref').hidden = false;
       $('ref-name').value = suggestedName;
-      $('perf').textContent = `OpenCV.js (WebAssembly, in a Web Worker) took ${Math.round(result.ms)} ms. `
-        + `Mats still in memory: ${result.matsAlive}.`;
+      $('perf').textContent = (result.segmentMs ? `Person model ${Math.round(result.segmentMs)} ms + ` : '')
+        + `OpenCV.js ${Math.round(result.opencvMs != null ? result.opencvMs : result.ms)} ms (WebAssembly, in a Web Worker). `
+        + `Found by: ${foundBy(result.metrics.segmentation)}. Mats still in memory: ${result.matsAlive}.`;
       setStatus('ready', `Done in ${Math.round(result.ms)} ms`);
       if (ref && result.score && state.settings.autosave) await saveAttempt(result, ref);
     } catch (err) {
@@ -454,6 +489,7 @@
     $('thr').value = s.thresholdValue; $('thr-out').textContent = s.thresholdValue;
     $('cleanup').value = s.cleanup; $('cleanup-out').textContent = s.cleanup;
     $('grabcut').checked = s.grabcut; $('ghost').checked = s.ghost; $('autosave').checked = s.autosave;
+    $('personModel').checked = s.personModel !== false;
   }
 
   // ---------------------------------------------------------------- events
@@ -580,7 +616,7 @@
       for (const p of todo) {
         btn.textContent = `Adding ${p.name}… (${added + 1}/${todo.length})`;
         const blob = await (await fetch(p.ref)).blob();
-        const r = await vision.analyze(await createImageBitmap(blob), { cleanup: 3, threshold: null, grabcut: false }, null, []);
+        const r = await vision.analyze(await createImageBitmap(blob), { cleanup: 3, threshold: null, grabcut: false, drawnSample: true }, null, []);   // drawn: brightness
         if (!r.ok) continue;
         const c = document.createElement('canvas');
         c.width = r.width; c.height = r.height;
@@ -615,7 +651,7 @@
     try {
       const res = await fetch(btn.dataset.src);
       if (!res.ok) throw new Error(`Could not load the sample (${res.status})`);
-      analyze(await res.blob(), btn.dataset.name || '');
+      analyze(await res.blob(), btn.dataset.name || '', true);
     } catch (err) { showBanner(escapeHtml(err.message)); }
   });
 
@@ -635,6 +671,7 @@
   $('thr').addEventListener('change', () => { if (state.blob && cvReady) analyze(state.blob, state.suggestedName); });
   $('cleanup').addEventListener('input', (e) => { state.settings.cleanup = Number(e.target.value); $('cleanup-out').textContent = e.target.value; persistSettings(); });
   $('cleanup').addEventListener('change', () => { if (state.blob && cvReady) analyze(state.blob, state.suggestedName); });
+  $('personModel').addEventListener('change', (e) => { state.settings.personModel = e.target.checked; persistSettings(); if (state.blob && cvReady) analyze(state.blob, state.suggestedName); });
   for (const id of ['grabcut', 'ghost', 'autosave']) {
     $(id).addEventListener('change', (e) => { state.settings[id] = e.target.checked; persistSettings(); if (id === 'autosave') renderGallery(); });
   }

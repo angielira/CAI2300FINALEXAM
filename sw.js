@@ -2,9 +2,13 @@
  * Owner: Forge (wasm-expert) with Harbor (netlify-deployer).
  * - App files: network first (you always get the newest deploy), cache as fallback offline.
  * - OpenCV.js (~10 MB): cache first after the first successful download.
+ * - Person model: the self-hosted MediaPipe files (vendor/mediapipe-tasks-vision-1.3.0/, ~15 MB) and
+ *   Google's selfie_segmenter.tflite (~250 KB): cache first, stored on first use (not at install,
+ *   so visitors who never analyse a photo do not download them).
  * "Reset app data" deletes these caches and unregisters this worker.
  */
-const CACHE = 'ballet-poses-v9';   // bumped: median denoise + person selection in js/pipeline.js, held-out evaluation
+const CACHE = 'ballet-poses-v10';  // bumped: person segmentation (MediaPipe) in shape.worker.js + js/pipeline.js, real-photo evaluation
+const PERSON_MODEL_PREFIX = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/';
 const APP_SHELL = [
   './', 'index.html', 'how-it-works.html', 'resources.html',
   'css/app.css', 'js/app.js',
@@ -54,7 +58,10 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
 
-  if (url.pathname.endsWith('/opencv.js')) {
+  const cacheFirst = url.pathname.endsWith('/opencv.js')
+    || url.href.startsWith(PERSON_MODEL_PREFIX)
+    || (url.origin === self.location.origin && url.pathname.includes('/vendor/mediapipe-tasks-vision-'));
+  if (cacheFirst) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
       const hit = await cache.match(req);

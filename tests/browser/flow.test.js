@@ -15,8 +15,9 @@
   check('reference appears in the select', document.getElementById('ref-select').value === 'ref-arabesque');
   let sentReference = null;
   let sentCandidates = null;
+  let sentOptions = null;
   app.vision.analyze = async (bitmap, options, reference, candidates) => {
-    sentReference = reference; sentCandidates = candidates;
+    sentReference = reference; sentCandidates = candidates; sentOptions = options;
     const r = structuredClone(fx.result);
     const bin = atob(r.pixels_b64); const px = new Uint8ClampedArray(bin.length);
     for (let i = 0; i < bin.length; i++) px[i] = bin.charCodeAt(i);
@@ -36,7 +37,9 @@
   check('score shown', document.getElementById('score').textContent === String(fx.result.score.total));
   check('coach text shown', document.getElementById('coach').textContent.length > 20);
   check('canvas sized to result', document.getElementById('canvas').width === fx.result.width);
-  check('metrics shown', document.querySelectorAll('#metrics div').length === 6);
+  check('metrics shown', document.querySelectorAll('#metrics div').length === 7);
+  check('metrics name the path (drawn sample: brightness)', /Found by\s*Brightness · drawn sample/.test(document.getElementById('metrics').textContent));
+  check('a drawn sample is sent with drawnSample: true', sentOptions && sentOptions.drawnSample === true);
   check('attempt auto-saved to IndexedDB', (await DB.listAttempts()).length === 1);
   check('history row rendered', !!document.querySelector('#tab-history .hrow'));
   check('library poses sent for recognition', sentCandidates && sentCandidates.length === 1 && sentCandidates[0].name === 'Arabesque');

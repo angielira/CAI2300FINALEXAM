@@ -34,3 +34,6 @@ worker → page  { type:'status', state:'loading'|'ready'|'error', version?, mes
 worker → page  { type:'result', id, result:{ ok, width, height, pixels, points, metrics, score, ms, matsAlive } }
 worker → page  { type:'error', id, message }
 ```
+
+## Two WebAssembly modules in one worker (2026-12-11)
+`shape.worker.js` now also loads MediaPipe Tasks Vision 1.3.0 (its classic-script build `vision_bundle.js` with `importScripts`, then `vision_wasm_internal.wasm`, ~15 MB) lazily on the first photo, beside OpenCV.js. Tested in Chromium: both runtimes coexist, the segmenter is created in ~0.35–0.7 s and segments an 800 px photo in ~20–175 ms (CPU delegate; MediaPipe still creates a WebGL context on an OffscreenCanvas, so a browser without WebGL in workers fails to load the model and the app falls back to brightness). A photo waits at most 20 s for the model, so the page's 30 s analysis timeout is never hit by a slow download. MediaPipe's masks are freed with `result.close()`; OpenCV's Mats are still counted (0 alive).

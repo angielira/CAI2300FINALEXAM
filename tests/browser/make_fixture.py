@@ -33,7 +33,8 @@ fixture = {
     "pixels_b64": base64.b64encode(rgba.tobytes()).decode(), "points": att["contour"].reshape(-1).tolist(),
     "metrics": {"area": int(att["area"]), "width": bw, "height": bh, "aspect": att["aspect"], "solidity": att["solidity"],
                 "extent": att["area"] / (bw * bh), "frameCoverage": bw * bh / (img.shape[0] * img.shape[1]),
-                "thresholdUsed": 141, "points": len(att["contour"])},
+                "thresholdUsed": 141, "points": len(att["contour"]),
+                "segmentation": {"path": "brightness", "reason": "drawn-sample", "personArea": None, "modelMs": None}},
     "score": {"distance": d, "overlap": o, "total": total, "parts": {"shape": round(shape), "proportions": 0, "openness": 0}},
     "ms": 0, "matsAlive": 0}}
 os.makedirs(os.path.join(HERE, "fixtures"), exist_ok=True)

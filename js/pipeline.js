@@ -6,8 +6,17 @@
  * failed or successful run never leaks WebAssembly memory.
  *
  * Mirrors tests/pipeline_check.py step for step (same functions, same numbers).
- * Steps: 0 median denoise · 1 Otsu threshold · 2 polarity · 3 morphology · 4 connected components,
- * pick the person · 5 split her from furniture she touches (second Otsu) · 6 measure · 7 compare · 8 draw.
+ * Finding the dancer, two ways:
+ *   A. person model (first choice): the worker runs MediaPipe's selfie segmenter and passes its
+ *      person-probability mask in; here it is thresholded at PERSON_THRESHOLD, cleaned with the same
+ *      morphology, and the biggest blob is kept (selectFromPersonMask). If that blob is smaller than
+ *      PERSON_MIN of the frame, the model saw no person: the answer is "no dancer found" (reason
+ *      'no-person'). It does NOT fall back to brightness, which would outline the TV or a chair.
+ *   B. brightness (fallback, less reliable): only when the model could not load or run, or the user
+ *      chose it (model switched off, manual threshold), and for the app's own drawn sample photos:
+ *      0 median denoise · 1 Otsu threshold · 2 polarity · 3 morphology ·
+ *      4 connected components, pick the person · 5 split her from furniture she touches (second Otsu).
+ * Then for both: 6 measure · 7 compare · 8 draw.
  */
 /* global cv */
 'use strict';
@@ -23,6 +32,9 @@ const MEDIAN = 5;                   // median-filter aperture: edge-preserving d
 const SPECK = 0.002;                // connected components below 0.2 % of the frame are noise
 const TOUCH_PENALTY = 0.25;         // a component touching the left, right or top edge is probably furniture
 const SPLIT_GAP = 30;               // a merged component is split only if its two gray classes differ by >= 30
+const PERSON_THRESHOLD = 0.5;       // person-model mask: a pixel is "person" when its probability is >= 0.5
+const PERSON_MIN = 0.01;            // a person-model blob under 1 % of the frame (the smallest shape the app
+                                    // accepts anyway) means "no person found": the answer is "no dancer found"
 
 /** Leak counter, reported back to the page so QA can prove "0 Mats alive". */
 const memory = { allocated: 0, freed: 0 };
@@ -202,6 +214,30 @@ function selectPerson(bin, gray, kernel, t) {
   return { mask, info };
 }
 
+/**
+ * Path A: the dancer from the person model's probability mask (Float32Array, one value per pixel,
+ * same size as the photo). Threshold at PERSON_THRESHOLD, close + open with the clean-up kernel,
+ * drop specks, keep the biggest blob. Returns null when no blob reaches PERSON_MIN of the frame.
+ * Same steps as person_mask_select() in tests/pipeline_check.py.
+ */
+function selectFromPersonMask(prob, rows, cols, kernel, t) {
+  if (!prob || prob.length !== rows * cols) return { mask: null, area: 0, components: 0 };
+  const bin = t.track(new cv.Mat(rows, cols, cv.CV_8UC1));
+  const b = bin.data;
+  for (let i = 0; i < b.length; i++) b[i] = prob[i] >= PERSON_THRESHOLD ? 255 : 0;
+  const anchor = new cv.Point(-1, -1);
+  const closed = t.track(new cv.Mat());
+  cv.morphologyEx(bin, closed, cv.MORPH_CLOSE, kernel, anchor, 1, cv.BORDER_CONSTANT, cv.morphologyDefaultBorderValue());
+  const clean = t.track(new cv.Mat());
+  cv.morphologyEx(closed, clean, cv.MORPH_OPEN, kernel, anchor, 1, cv.BORDER_CONSTANT, cv.morphologyDefaultBorderValue());
+  const { labels, comps } = components(clean, t);
+  if (!comps.length) return { mask: null, area: 0, components: 0 };
+  const best = comps.reduce((a, c) => (c.area > a.area ? c : a));   // the biggest person blob, wherever it is
+  const area = best.area / (rows * cols);
+  if (area < PERSON_MIN) return { mask: null, area, components: comps.length };
+  return { mask: labelMask(labels, best.label, t), area, components: comps.length, touches: best.touches };
+}
+
 /** Optional: refine the silhouette with GrabCut, seeded from the threshold mask. */
 function grabCutRefine(src, bin, rect, t) {
   const rgb = t.track(new cv.Mat());
@@ -233,8 +269,12 @@ function grabCutRefine(src, bin, rect, t) {
  * @param {null|{points:Int32Array, aspect:number, solidity:number}} reference
  * @param {Array<{id:string, name:string, points:Int32Array, aspect:number, solidity:number}>} [candidates]
  *        library poses to rank the photo against (pose recognition)
+ * @param {{probabilities:(Float32Array|null), status:string, ms:(number|null), error:(string|undefined)}} [segment]
+ *        the person model's answer from the worker: `probabilities` is the person mask (or null), `status`
+ *        says why it is missing ('off', 'manual-threshold', 'drawn-sample', 'unavailable', 'still-loading',
+ *        'failed'); with no probabilities the brightness path runs
  */
-function analyzeShape(imageData, opts, reference, candidates) {
+function analyzeShape(imageData, opts, reference, candidates, segment) {
   const t0 = performance.now();
   const t = makeTracker();
   try {
@@ -242,40 +282,66 @@ function analyzeShape(imageData, opts, reference, candidates) {
     const gray = t.track(new cv.Mat());
     cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
     // 0. Denoise with a median filter: keeps the dancer's edges sharp and removes salt-and-pepper specks.
+    //    (Also used by the brightness path's second Otsu split.)
     const blur = t.track(new cv.Mat());
     cv.medianBlur(gray, blur, MEDIAN);
-
-    // 1. Threshold: Otsu picks the cut automatically, or the user sets it with the slider.
-    const bin = t.track(new cv.Mat());
-    let thresholdUsed;
-    if (opts.threshold == null) {
-      const otsu = cv.threshold(blur, bin, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
-      thresholdUsed = typeof otsu === 'number' ? otsu : null;     // Otsu's chosen cut, if reported
-    } else {
-      cv.threshold(blur, bin, opts.threshold, 255, cv.THRESH_BINARY);
-      thresholdUsed = opts.threshold;
-    }
-    // 2. Polarity: the dancer must be white. The frame border is mostly wall.
-    if (borderIsWhite(bin)) cv.bitwise_not(bin, bin);
-
-    // 3. Clean up: close small gaps, remove specks.
-    const k = Math.max(3, Math.round(Math.max(bin.rows, bin.cols) * 0.004 * opts.cleanup) | 1);
+    // The clean-up kernel, shared by both paths (3. below and the person-model mask).
+    const k = Math.max(3, Math.round(Math.max(src.rows, src.cols) * 0.004 * opts.cleanup) | 1);
     const kernel = t.track(cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(k, k)));
     const anchor = new cv.Point(-1, -1);
-    const closed = t.track(new cv.Mat());
-    cv.morphologyEx(bin, closed, cv.MORPH_CLOSE, kernel, anchor, 1, cv.BORDER_CONSTANT, cv.morphologyDefaultBorderValue());
-    let clean = t.track(new cv.Mat());
-    cv.morphologyEx(closed, clean, cv.MORPH_OPEN, kernel, anchor, 1, cv.BORDER_CONSTANT, cv.morphologyDefaultBorderValue());
 
-    // 4-5. Keep only the person: drop specks, score every connected component, and split her
-    //      from furniture she touches (see selectPerson). `clean` becomes her mask alone.
-    const person = selectPerson(clean, blur, kernel, t);
-    if (!person) return { ok: false, reason: 'no-shape', ms: performance.now() - t0, thresholdUsed };
-    clean = person.mask;
+    const seg = segment || { probabilities: null, status: 'off', ms: null };
+    const segmentation = { path: 'brightness', reason: seg.status || 'off', personArea: null, modelMs: seg.ms == null ? null : Math.round(seg.ms) };
+    if (seg.error) segmentation.error = String(seg.error).slice(0, 200);
+    let clean = null, person = null, thresholdUsed = null;
+
+    // A. Person model first: her mask straight from the segmenter, cleaned and reduced to one blob.
+    if (seg.probabilities) {
+      const p = selectFromPersonMask(seg.probabilities, src.rows, src.cols, kernel, t);
+      segmentation.path = 'person model';
+      segmentation.personArea = Math.round(p.area * 1000) / 1000;
+      if (!p.mask) {
+        // The model ran and saw no person (big enough). Do not fall back to brightness: in a real room
+        // that outlines the TV or a chair. The honest answer is "no dancer found".
+        segmentation.reason = 'no-person';
+        return { ok: false, reason: 'no-person', ms: performance.now() - t0, thresholdUsed, segmentation };
+      }
+      clean = p.mask;
+      segmentation.reason = 'person found';
+      person = { info: { components: p.components, touchedEdge: !!p.touches, split: 'person-model', gap: null } };
+    }
+
+    // B. Brightness fallback (less reliable): the OpenCV-only path, unchanged. Runs only without a
+    //    person mask: model not loaded / failed, switched off, manual threshold, or a drawn sample.
+    if (!clean) {
+      // 1. Threshold: Otsu picks the cut automatically, or the user sets it with the slider.
+      const bin = t.track(new cv.Mat());
+      if (opts.threshold == null) {
+        const otsu = cv.threshold(blur, bin, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU);
+        thresholdUsed = typeof otsu === 'number' ? otsu : null;     // Otsu's chosen cut, if reported
+      } else {
+        cv.threshold(blur, bin, opts.threshold, 255, cv.THRESH_BINARY);
+        thresholdUsed = opts.threshold;
+      }
+      // 2. Polarity: the dancer must be white. The frame border is mostly wall.
+      if (borderIsWhite(bin)) cv.bitwise_not(bin, bin);
+
+      // 3. Clean up: close small gaps, remove specks.
+      const closed = t.track(new cv.Mat());
+      cv.morphologyEx(bin, closed, cv.MORPH_CLOSE, kernel, anchor, 1, cv.BORDER_CONSTANT, cv.morphologyDefaultBorderValue());
+      clean = t.track(new cv.Mat());
+      cv.morphologyEx(closed, clean, cv.MORPH_OPEN, kernel, anchor, 1, cv.BORDER_CONSTANT, cv.morphologyDefaultBorderValue());
+
+      // 4-5. Keep only the person: drop specks, score every connected component, and split her
+      //      from furniture she touches (see selectPerson). `clean` becomes her mask alone.
+      person = selectPerson(clean, blur, kernel, t);
+      if (!person) return { ok: false, reason: 'no-shape', ms: performance.now() - t0, thresholdUsed, segmentation };
+      clean = person.mask;
+    }
     let found = largestContour(t.track(clean.clone()), t);
     const minArea = 0.01 * clean.rows * clean.cols;
     if (!found.contour || found.area < minArea) {
-      return { ok: false, reason: 'no-shape', ms: performance.now() - t0, thresholdUsed };
+      return { ok: false, reason: 'no-shape', ms: performance.now() - t0, thresholdUsed, segmentation };
     }
 
     // 5b. Optional GrabCut refinement around the found shape (seeded from her mask only).
@@ -288,7 +354,7 @@ function analyzeShape(imageData, opts, reference, candidates) {
       clean = grabCutRefine(src, clean, rect, t);
       found = largestContour(t.track(clean.clone()), t);
       if (!found.contour || found.area < minArea) {
-        return { ok: false, reason: 'no-shape', ms: performance.now() - t0, thresholdUsed };
+        return { ok: false, reason: 'no-shape', ms: performance.now() - t0, thresholdUsed, segmentation };
       }
     }
 
@@ -310,6 +376,7 @@ function analyzeShape(imageData, opts, reference, candidates) {
       thresholdUsed: thresholdUsed == null ? null : Math.round(thresholdUsed),
       points: contour.rows,
       person: person.info,                          // how the person was selected (shown in the evaluation)
+      segmentation,                                 // which path found her: 'person model' or 'brightness', and why
     };
 
     // 7. Compare with the reference shape: aligned-silhouette overlap (scored) + Hu moments (reported).
@@ -366,5 +433,5 @@ function analyzeShape(imageData, opts, reference, candidates) {
 }
 
 if (typeof self !== 'undefined') {
-  self.PosePipeline = { analyzeShape, scoreShapes, memory, MAX_SIDE };
+  self.PosePipeline = { analyzeShape, scoreShapes, memory, MAX_SIDE, PERSON_THRESHOLD, PERSON_MIN };
 }

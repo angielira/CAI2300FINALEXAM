@@ -297,7 +297,10 @@ code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 .eval-grid canvas, .eval-failure canvas, .eval-failure img { width: 100%; height: auto; display: block; border-radius: 10px; }
 .eval-grid figcaption { font-size: 0.75rem; padding: 5px 7px; }
 .eval-failure { display: grid; grid-template-columns: 170px 170px 1fr; gap: 14px; margin-bottom: 14px; align-items: start; }
-@media (max-width: 700px) { .eval-failure { grid-template-columns: 1fr 1fr; } .eval-failure > div { grid-column: 1 / -1; } .eval-table { font-size: 0.8rem; } }
+/* Real photos: the text always sits in the last column, even when no outline was drawn; a waiting slot is dashed. */
+.real-photo > div { grid-column: 3; }
+.real-photo.slot { display: block; border: 1px dashed color-mix(in srgb, var(--text) 25%, transparent); background: transparent; }
+@media (max-width: 700px) { .eval-failure { grid-template-columns: 1fr 1fr; } .eval-failure > div, .real-photo > div { grid-column: 1 / -1; } .eval-table { font-size: 0.8rem; } }
 
 /* ───────────── Pointe & Blush: ballet-studio look (overrides the rules above) ───────────── */
 body { line-height: 1.55; }

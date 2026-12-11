@@ -65,6 +65,22 @@
       <li><a href="https://docs.opencv.org/4.x/d4/d13/tutorial_py_filtering.html">Smoothing images (median filter)</a><small>Why medianBlur removes specks but keeps edges sharp.</small></li>
     </ul>
 
+    <h2>Person segmentation (MediaPipe)</h2>
+    <ul class="links-list">
+      <li><a href="https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter">MediaPipe Image Segmenter: guide</a><small>What ImageSegmenter does, its options (confidence masks, category mask) and the models it supports, the selfie segmenter among them.</small></li>
+      <li><a href="https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter/web_js">MediaPipe Image Segmenter: guide for web</a><small>FilesetResolver / WasmFileset, createFromOptions, runningMode IMAGE, segment().</small></li>
+      <li><a href="https://www.npmjs.com/package/@mediapipe/tasks-vision">npm: @mediapipe/tasks-vision</a><small>The official package. Version 1.3.0 is self-hosted in vendor/mediapipe-tasks-vision-1.3.0/ (classic-script build vision_bundle.js + vision_wasm_internal.js/.wasm, Apache-2.0).</small></li>
+      <li><a href="https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite">selfie_segmenter.tflite (Google’s official model file)</a><small>The only file the app downloads from outside this site (float16, 256 × 256 input). Cached by the service worker.</small></li>
+      <li><a href="https://github.com/google-ai-edge/mediapipe">MediaPipe on GitHub (google-ai-edge/mediapipe)</a><small>Source code and licence of MediaPipe.</small></li>
+      <li><a href="https://www.npmjs.com/package/@mediapipe/selfie_segmentation">npm: @mediapipe/selfie_segmentation</a><small>Google’s older selfie-segmentation package. Used only in testing, offline: its model, with ImageSegmenter metadata added by Google’s metadata writer, stood in for the downloaded model.</small></li>
+    </ul>
+
+    <h2>Real test photos</h2>
+    <ul class="links-list">
+      <li><a href="https://scikit-image.org/docs/stable/api/skimage.data.html">scikit-image: skimage.data</a><small>Source of the two public test photos: astronaut (NASA, public domain) and camera (Lav Varshney, CC0).</small></li>
+      <li><a href="https://flic.kr/p/r9qvLn">NASA Great Images: astronaut Eileen Collins</a><small>The original of the astronaut photo.</small></li>
+    </ul>
+
     <h2>WebAssembly and Web Workers</h2>
     <ul class="links-list">
       <li><a href="https://webassembly.org/">webassembly.org</a><small>What WebAssembly is and why it is fast and safe.</small></li>
