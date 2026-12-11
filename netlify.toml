@@ -2,8 +2,9 @@
 # A static site: no build step, no functions, no API keys. Netlify only serves files;
 # the browser does all the computer vision (OpenCV.js / WebAssembly) and storage (IndexedDB).
 
-[build]
-  publish = "/"   # the repo root (netlify.toml paths are relative to the base directory; "." failed in Git builds: "absolute deploy path /opt/build not in repo folder")
+# No [build] section on purpose: no build command and no publish directory, so Netlify
+# publishes the base directory, which is the repo root. ("." and "/" both failed in Git builds
+# with "absolute deploy path /opt/build not in repo folder".)
 
 # Sensible security headers for every file.
 [[headers]]
