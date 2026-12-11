@@ -2,9 +2,11 @@
 # A static site: no build step, no functions, no API keys. Netlify only serves files;
 # the browser does all the computer vision (OpenCV.js / WebAssembly) and storage (IndexedDB).
 
-# No [build] section on purpose: no build command and no publish directory, so Netlify
-# publishes the base directory, which is the repo root. ("." and "/" both failed in Git builds
-# with "absolute deploy path /opt/build not in repo folder".)
+# The project's dashboard setting for the publish directory is ".." (outside the repo), which
+# breaks Git builds. So the build copies the site into _site/ inside the repo and publishes that.
+[build]
+  command = "rm -rf _site && mkdir _site && tar --exclude=./_site --exclude=./.git -cf - . | tar -xf - -C _site"
+  publish = "_site"
 
 # Sensible security headers for every file.
 [[headers]]
