@@ -3,7 +3,7 @@
 # the browser does all the computer vision (OpenCV.js / WebAssembly) and storage (IndexedDB).
 
 [build]
-  publish = "."
+  publish = "/"   # the repo root (netlify.toml paths are relative to the base directory; "." failed in Git builds: "absolute deploy path /opt/build not in repo folder")
 
 # Sensible security headers for every file.
 [[headers]]
