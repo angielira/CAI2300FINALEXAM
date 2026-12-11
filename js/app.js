@@ -382,6 +382,7 @@
     const tab = document.querySelector('.library [aria-selected="true"]').dataset.tab;
     const empty = tab === 'refs' ? !refs.length : !attempts.length;
     $('lib-state').hidden = !empty;
+    $('lib-art').hidden = !empty;          // decorative slippers only in the empty states
     $('lib-state').textContent = tab === 'refs'
       ? 'No reference shapes yet. Analyse a photo of a shape you want to practise, then press “Save reference”.'
       : 'No attempts yet. Pick a reference shape in step 2, then analyse a photo.';
@@ -604,6 +605,7 @@
       applySettingsToUI();
       await renderLibrary();
     } catch (err) {
+      $('lib-art').hidden = true;
       $('lib-state').textContent = 'The library could not open. Your shapes still work, but nothing will be saved.';
       showBanner(`<strong>Library unavailable.</strong> ${escapeHtml(err.message || String(err))}`, [['Reset app data', () => $('btn-reset').click()]]);
     }

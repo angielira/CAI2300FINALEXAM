@@ -18,6 +18,13 @@
   --radius: 22px;
   --radius-sm: 12px;
   --bg: #fcf4f7;
+  /* Decorative ballet slippers: pale satin, rose seams, rose-to-lilac ribbons */
+  --slp-satin-hi: #fde2ea;
+  --slp-satin-lo: #f4a3bd;
+  --slp-line: #c9466d;
+  --slp-lining: #ead2f3;
+  --slp-ribbon-a: #e8577e;
+  --slp-ribbon-b: #9d7bff;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
   color: var(--text);
   -webkit-font-smoothing: antialiased;
@@ -31,6 +38,10 @@
     --stroke: rgba(255, 255, 255, 0.12);
     --shadow: 0 10px 40px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.3);
     --bg: #12070c;
+    --slp-satin-hi: #f9cddb;
+    --slp-satin-lo: #d97c9c;
+    --slp-line: #ffb3c8;
+    --slp-lining: #5a2a44;
   }
 }
 * { box-sizing: border-box; }
@@ -234,6 +245,18 @@ code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 .links-list { list-style: none; padding: 0; display: grid; gap: 8px; }
 .links-list li { background: var(--glass-strong); border-radius: 14px; padding: 10px 14px; }
 .links-list small { display: block; color: var(--text-2); }
+
+/* Decorative ballet slippers (inline SVG, aria-hidden) */
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.slippers { display: block; flex: none; overflow: visible; }
+.slippers-brand { width: 36px; height: 24px; margin-left: -2px; filter: drop-shadow(0 1px 1px rgba(120, 20, 60, 0.18)); }
+.slippers-empty { width: 96px; height: 64px; margin: 0 auto; opacity: 0.9;
+  filter: drop-shadow(0 4px 10px rgba(200, 60, 110, 0.18)); animation: slp-in .2s ease-out both; }
+.lib-art { padding: 6px 0 2px; }
+.lib-art:not([hidden]) + .hint { text-align: center; }
+@keyframes slp-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-color-scheme: dark) { .slippers-brand { filter: none; } .slippers-empty { filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.4)); } }
+@media (max-width: 520px) { .slippers-brand { display: none; } }   /* phones: the header is already full; the slippers show in the empty states instead */
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 

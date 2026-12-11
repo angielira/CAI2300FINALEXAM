@@ -126,3 +126,18 @@ Not fixed (low, logged): `sw.js:37` caches an opaque opencv.js response even if 
 | 61 | Atlas → Ledger | Database for the new app | storage | new name `balletposes` (salsa data is not carried over); service-worker cache `ballet-poses-v4` lists all 32 photos |
 | 62 | Atlas → Vera | Test everything | acceptance gate | pipeline 16/16; db 9/9, 3/3, 2/2; flow 12/12; states 6/6; new gallery test 8/8 |
 | 63 | Atlas → Quill + Echo | README, How it works, docs/01, docs/06, knowledge | docs | done |
+
+## Change 2026-12-10: decorative ballet slippers
+
+**Request (user):** "Add ballet slippers", clarified as decoration: a small original inline-SVG pair of satin flat slippers with ribbons, in the header and/or the empty states; purely visual.
+**How it ran (plain statement):** done in one Atlas session following each expert's role and knowledge folder, not as separate agents (no agent-spawning tool was available). Reviews below are role-based checks done in that session, recorded as such.
+
+| # | From → To | What | Why | Outcome |
+|---|---|---|---|---|
+| 64 | User → Atlas | Decorative ballet slippers | user request | scope fixed: no change to pipeline, worker, scoring, IndexedDB or test set |
+| 65 | Atlas → Wren | Where the slippers go | flow and states | header next to the brand (all 3 pages), empty Result stage, empty Library (both tabs); not in "Opening library…", the library error or "No dancer found"; decorative only, `aria-hidden="true"` + `focusable="false"` |
+| 66 | Atlas → Sable | Draw and style them | visual | original drawing: one `<symbol id="slippers">` per page (pale satin, rose seams, lining, drawstring bow, sheen, rose→lilac ribbons); colours are `--slp-*` tokens with dark-mode values; only motion is a 0.2 s fade-in on the empty states, turned off by the existing `prefers-reduced-motion` rule. First draft "read as two pills" → redrawn as a three-quarter view with a visible lining |
+| 67 | Sable → Atlas → Juno | Markup and empty-state toggle | markup | `index.html`, `how-it-works.html`, `resources.html`; `js/app.js` toggles `#lib-art` with `#lib-state` (a `<div>` wrapper, since `.hidden` is not a property of SVG elements) |
+| 68 | Juno → Atlas → Wren | Review at 390 px | review | rejected: header grew from 2 lines (69 px) to 3 (93 px) → header slippers hidden ≤ 520 px (phones keep them in the empty states); header back to 69 px. Also `.lib-art + .hint` centred "Opening library…" → limited to `:not([hidden])` |
+| 69 | Atlas → Forge + Harbor | Offline cache | HTML/CSS/JS changed | `sw.js` cache `ballet-poses-v5` → `v6`; no new files to list |
+| 70 | Atlas → Vera | Acceptance gate | tests | pipeline RESULT: PASS (16/16); db 9/9, 3/3, 2/2 and states 6/6 via `cdp.mjs`; flow 12/12 and gallery 8/8 via Playwright Chromium with docs.opencv.org served from a local OpenCV.js 4.10 (sandbox cannot reach it); no console errors on index, how-it-works, resources (light/dark, 1280/390); reduced motion → `animation-name: none`; screenshots checked |
