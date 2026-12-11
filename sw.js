@@ -4,7 +4,7 @@
  * - OpenCV.js (~10 MB): cache first after the first successful download.
  * "Reset app data" deletes these caches and unregisters this worker.
  */
-const CACHE = 'ballet-poses-v8';   // bumped: Pointe & Blush restyle (CSS, index.html hero, self-hosted fonts)
+const CACHE = 'ballet-poses-v9';   // bumped: median denoise + person selection in js/pipeline.js, held-out evaluation
 const APP_SHELL = [
   './', 'index.html', 'how-it-works.html', 'resources.html',
   'css/app.css', 'js/app.js',

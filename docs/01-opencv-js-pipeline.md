@@ -21,12 +21,14 @@ Sources:
 |---|---|---|
 | Read pixels | `cv.matFromImageData(imageData)` | In a worker there is no DOM, so `cv.imread(canvasId)` is not available; the worker draws the ImageBitmap on an OffscreenCanvas and reads `ImageData`. On the main thread `cv.imread(img)` does the same job. |
 | Grayscale | `cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY)` | Colour of clothes doesn't matter, only light vs dark. |
-| Denoise | `cv.GaussianBlur(gray, blur, new cv.Size(5,5), 0, 0, cv.BORDER_DEFAULT)` | Phone-photo noise would make ragged edges. |
+| Denoise | `cv.medianBlur(gray, blur, 5)` | Edge-preserving: each pixel becomes the median of its 5×5 neighbourhood, so sensor noise and salt-and-pepper dust vanish while limb edges stay sharp. Replaced `GaussianBlur(5×5)` on 2026-12-11 (a Gaussian averages specks in instead of removing them and softens edges). Bilateral filtering was considered: also edge-preserving, but slower and it keeps impulse specks. |
 | Threshold | `cv.threshold(blur, bin, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU)` | Otsu's method picks the cut between wall and dancer automatically. A manual value is offered as a slider. `cv.adaptiveThreshold` was considered but splits a dark, evenly lit body into fragments; it is better for text (the document scanner) than for silhouettes. |
 | Polarity | look at the frame border; `cv.bitwise_not` if needed | The wall touches the border, so whichever colour dominates the border is the background. |
 | Clean up | `cv.getStructuringElement(cv.MORPH_ELLIPSE, size)`, `cv.morphologyEx(..., cv.MORPH_CLOSE)` then `MORPH_OPEN` | Close small gaps (between arm and body), remove specks. Kernel ≈ 0.4 % × strength of the long side. |
-| Outline | `cv.findContours(bin, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE)` | External outlines only; the largest by `cv.contourArea` is the dancer (or the couple, since touching bodies merge). |
-| Optional refine | `cv.grabCut(rgb, mask, rect, bgd, fgd, iters, cv.GC_INIT_WITH_MASK)` | Graph-cut foreground extraction, seeded from the threshold mask. Needs a 3-channel image (`COLOR_RGBA2RGB`). Slower: off by default. |
+| Select the person (2026-12-11) | `cv.connectedComponentsWithStats(bin, labels, stats, centroids, 8, cv.CV_32S)` | Every blob gets its area, bounding box and centroid. Blobs < 0.2 % of the frame are noise. Each other blob is scored `area × (1 − 0.5·|cx − W/2|/(W/2)) × (0.25 if it touches the left, right or top edge)`: furniture and door frames reach the frame edge, a dancer's feet may touch the bottom. Replaces "largest contour", which picked dancer + sofa. |
+| Split from furniture (2026-12-11) | Otsu on the gray values **inside** the chosen blob (`otsuMasked`, a hand-written histogram loop: `cv.threshold` has no mask), `cv.morphologyEx(MORPH_OPEN)`, `connectedComponentsWithStats` again | Only if the chosen blob touches the frame edge (probably merged with furniture). A second Otsu cut = a two-level (multi-level) threshold: if the two classes' means differ by ≥ 30 gray levels, both classes are opened and re-scored, and the best piece that no longer touches the edge becomes the dancer. No guess about which class is her. Not adopted: automatic GrabCut (0.76–1.05 s per photo on a desktop in the browser, too slow for a phone, and it cannot separate same-colour objects either); opening with a large kernel (a real person's torso is as thick as furniture relative to her height). |
+| Outline | `cv.findContours(personMask, contours, hierarchy, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE)` | External outline of the selected person only. The tinted overlay is drawn from the same person mask, so furniture is no longer tinted. |
+| Optional refine | `cv.grabCut(rgb, mask, rect, bgd, fgd, iters, cv.GC_INIT_WITH_MASK)` | Graph-cut foreground extraction, seeded from the person mask. Needs a 3-channel image (`COLOR_RGBA2RGB`). Slower: off by default. |
 | Simplify | `cv.approxPolyDP(c, out, 0.001 * cv.arcLength(c, true), true)` | Fewer points to store; shape unchanged (tested). |
 | Measure | `cv.boundingRect`, `cv.convexHull(c, hull, false, true)`, `cv.contourArea` | Height ÷ width (aspect) and solidity = area ÷ hull area ("how open" the shape is). |
 | Compare (scored) | `cv.moments` (centroid), `cv.Mat.zeros`, `cv.drawContours(..., -1)` (fill), `cv.dilate`, `cv.bitwise_and`, `cv.bitwise_or`, `cv.countNonZero` | **Aligned-silhouette overlap**: both contours scaled to the same height, top edges and centroids aligned on a 160×160 canvas, filled, dilated 9 px (limb tolerance), then intersection ÷ union. Rotation-sensitive, which is right for dance. |
@@ -38,35 +40,34 @@ Sources:
 24 ballet poses (16 until 2026-12-10, then 8 more for the levels of training), each with a reference and an attempt (`samples/ballet-<pose>-reference|attempt.jpg`). The test is **recognition**: each attempt must score highest against its own reference, at least 60 %, and beat the runner-up by at least 10 points.
 
 ```
-
 pose                  own  overlap matchShapes   runner-up
-a-la-seconde          78%     0.72       1.148   attitude-devant     44%  PASS
-arabesque-allongee    81%     0.74       0.376   arabesque           31%  PASS
-arabesque             75%     0.69       0.346   arabesque-allongee  54%  PASS
-attitude              86%     0.77       0.474   reverence           46%  PASS
-attitude-devant       77%     0.72       0.439   developpe-devant    45%  PASS
-cabriole              91%     0.82       0.894   grand-jete          22%  PASS
-cambre                85%     0.80       0.483   tendu-derriere      31%  PASS
-developpe-devant      82%     0.74       7.630   tendu-seconde       41%  PASS
-ecarte                83%     0.76       0.229   attitude-devant     61%  PASS
-fifth-en-haut         92%     0.84       8.783   first-bras-bas      64%  PASS
-first-bras-bas        84%     0.77       0.297   fifth-en-haut       63%  PASS
-fourth-croise         76%     0.75       1.024   tendu-derriere      53%  PASS
-grand-jete            66%     0.59       8.152   cabriole            22%  PASS
-grand-plie-first      94%     0.85       0.149   tendu-seconde       31%  PASS
-pas-de-chat           83%     0.77       0.418   reverence           34%  PASS
-penche                78%     0.75       0.391   a-la-seconde        38%  PASS
-port-de-bras-forward  88%     0.81       0.420   pas-de-chat         35%  PASS
-retire                93%     0.86       1.073   fifth-en-haut       56%  PASS
-reverence             69%     0.68       0.794   arabesque-allongee  37%  PASS
-second-plie           80%     0.73       0.603   sous-sus            43%  PASS
-sous-sus              80%     0.72       0.845   tendu-seconde       48%  PASS
-tendu-derriere        86%     0.81       1.433   fourth-croise       51%  PASS
-tendu-devant          78%     0.76       0.548   tendu-seconde       59%  PASS
-tendu-seconde         76%     0.69       8.916   tendu-devant        57%  PASS
+a-la-seconde          77%     0.71       1.135   attitude-devant     44%  PASS
+arabesque-allongee    81%     0.75       0.538   arabesque           32%  PASS
+arabesque             75%     0.69       0.427   arabesque-allongee  53%  PASS
+attitude              84%     0.76       0.815   reverence           45%  PASS
+attitude-devant       78%     0.73       0.890   developpe-devant    44%  PASS
+cabriole              91%     0.83       0.866   grand-jete          22%  PASS
+cambre                85%     0.79       0.486   tendu-derriere      31%  PASS
+developpe-devant      81%     0.73       7.376   tendu-seconde       41%  PASS
+ecarte                81%     0.74       0.185   attitude-devant     60%  PASS
+fifth-en-haut         93%     0.85       8.712   first-bras-bas      66%  PASS
+first-bras-bas        84%     0.77       0.149   fifth-en-haut       65%  PASS
+fourth-croise         76%     0.75       0.714   tendu-derriere      53%  PASS
+grand-jete            66%     0.59       8.420   cabriole            22%  PASS
+grand-plie-first      94%     0.85       0.159   tendu-seconde       31%  PASS
+pas-de-chat           83%     0.77       0.430   reverence           34%  PASS
+penche                79%     0.75       0.368   a-la-seconde        37%  PASS
+port-de-bras-forward  88%     0.81       0.478   pas-de-chat         35%  PASS
+retire                93%     0.86       1.162   fifth-en-haut       57%  PASS
+reverence             70%     0.69       0.932   arabesque-allongee  37%  PASS
+second-plie           80%     0.73       0.289   sous-sus            44%  PASS
+sous-sus              80%     0.72       0.865   tendu-seconde       48%  PASS
+tendu-derriere        86%     0.81       1.701   fourth-croise       50%  PASS
+tendu-devant          77%     0.75       0.674   tendu-seconde       59%  PASS
+tendu-seconde         77%     0.69       9.222   tendu-devant        56%  PASS
 ```
 
-All 24 PASS (own pose 66–94 %, at least 19 points ahead of the runner-up). Note the matchShapes column: 7.6–8.9 for the *same* pose (développé devant, fifth en haut, grand jeté, tendu à la seconde).
+All 24 PASS (own pose 66–94 %, at least 19 points ahead of the runner-up; re-run 2026-12-11 after the median filter and person selection: still 66–94 %, margin ≥ 18 (tendu devant 77 % vs tendu à la seconde 59 %)). Note the matchShapes column: 7.6–8.9 for the *same* pose (développé devant, fifth en haut, grand jeté, tendu à la seconde).
 
 **Why overlap, not Hu moments:** the first sample set (a salsa dip and one styling pose, 2026-11-22) separated fine with `matchShapes`. With thin-limbed poses (four salsa styling poses, then 16 ballet poses) it failed: Hu moments 5–7 are close to zero and flip sign between near-identical poses (hip-hand: 8.05 for the *same* pose, while two *different* poses scored 0.32). Even the first four Hu moments could not separate the poses, because thin arms barely change them. Aligned overlap separates them with a clear gap (same ≥ 0.71, different ≤ 0.48).
 
@@ -77,4 +78,16 @@ Every `cv.Mat`, `cv.MatVector` and every Mat returned by `contours.get(i)` lives
 
 ## Honest limits
 - Classic OpenCV sees outlines, not joints. Elbow/knee positions need deep-learning pose models (e.g. MediaPipe/OpenPose via `cv.dnn`), which are large and outside this exam's scope.
-- A busy background or clothes the same colour as the wall break the threshold; GrabCut and the manual slider help.
+- Clothes the same colour as the wall break the threshold; the manual slider helps.
+- Furniture is removed when it stands apart from the dancer, or when it touches her, reaches the frame edge and differs from her clothes by ≥ 30 gray levels. It still joins her outline when it is nearly as dark as her clothes (held-out low sofa: gap 11–23 levels) or touches her without reaching the frame edge (armchair, dining chair, potted plant).
+
+## Evaluation of the noise and person-selection change (2026-12-11)
+Protocol: the held-out set (`tests/make_heldout.py`, 48 photos: 24 busy rooms in four new layouts, 8 noisy-dim, 8 specks, 8 busy-dim) was generated and frozen **before** the change; parameters (median 5, speck 0.2 %, edge penalty 0.25, split gap 30) were set once and checked only on `samples/` and the original 48; the held-out set was run only to report. Real browser (OpenCV.js 4.10, headless Chromium); the Python twin (`tests/evaluate_testset.py`) gives the same counts.
+
+| | before | after |
+|---|---|---|
+| Original 48 | 41/48 (85 %) · busy 0/6 | 47/48 (98 %) · busy 6/6 |
+| Held-out 48 | 24/48 (50 %) · busy 4/24, busy-dim 4/8 | 34/48 (71 %) · busy 12/24, busy-dim 6/8 |
+| ms per photo (desktop browser) | 132 / 125 | 164 / 148 |
+
+The noise variants (noisy-dim, specks) were already 8/8 before and stay 8/8: the gain is from person selection.

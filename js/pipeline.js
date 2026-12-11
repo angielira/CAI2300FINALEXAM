@@ -6,6 +6,8 @@
  * failed or successful run never leaks WebAssembly memory.
  *
  * Mirrors tests/pipeline_check.py step for step (same functions, same numbers).
+ * Steps: 0 median denoise · 1 Otsu threshold · 2 polarity · 3 morphology · 4 connected components,
+ * pick the person · 5 split her from furniture she touches (second Otsu) · 6 measure · 7 compare · 8 draw.
  */
 /* global cv */
 'use strict';
@@ -17,6 +19,10 @@ const OVERLAP_ZERO = 0.35;          // overlap that scores 0 %
 const OVERLAP_FULL = 0.90;          // overlap that scores 100 %
 const OVERLAY_RGBA = [232, 87, 126, 255];  // ballet-rose outline
 const HULL_RGBA = [150, 120, 255, 255];    // lilac convex hull
+const MEDIAN = 5;                   // median-filter aperture: edge-preserving denoise, removes salt-and-pepper
+const SPECK = 0.002;                // connected components below 0.2 % of the frame are noise
+const TOUCH_PENALTY = 0.25;         // a component touching the left, right or top edge is probably furniture
+const SPLIT_GAP = 30;               // a merged component is split only if its two gray classes differ by >= 30
 
 /** Leak counter, reported back to the page so QA can prove "0 Mats alive". */
 const memory = { allocated: 0, freed: 0 };
@@ -113,6 +119,89 @@ function largestContour(bin, t) {
   return { contour: best, area: bestArea };
 }
 
+/** Otsu's cut computed only on the gray values under `mask` (same loop as otsu_masked in Python). */
+function otsuMasked(gray, mask) {
+  const hist = new Float64Array(256);
+  const g = gray.data, m = mask.data;
+  for (let i = 0; i < m.length; i++) if (m[i]) hist[g[i]]++;
+  let total = 0, sumAll = 0;
+  for (let v = 0; v < 256; v++) { total += hist[v]; sumAll += v * hist[v]; }
+  let w0 = 0, s0 = 0, best = null, bestVar = -1;
+  for (let v = 0; v < 256; v++) {
+    w0 += hist[v]; s0 += v * hist[v];
+    const w1 = total - w0;
+    if (w0 === 0 || w1 === 0) continue;
+    const m0 = s0 / w0, m1 = (sumAll - s0) / w1;
+    const between = w0 * w1 * (m0 - m1) * (m0 - m1);
+    if (between > bestVar) { bestVar = between; best = { t: v, m0, m1 }; }
+  }
+  return best;
+}
+
+/**
+ * Score every connected component as "the dancer": big, central, and not touching the left,
+ * right or top edge of the frame (furniture and door frames do; her feet may touch the bottom).
+ * Components smaller than SPECK of the frame are dropped as noise. Best first.
+ */
+function components(bin, t) {
+  const W = bin.cols, H = bin.rows;
+  const labels = t.track(new cv.Mat()), stats = t.track(new cv.Mat()), cents = t.track(new cv.Mat());
+  const n = cv.connectedComponentsWithStats(bin, labels, stats, cents, 8, cv.CV_32S);
+  const s = stats.data32S, c = cents.data64F, cols = stats.cols;
+  const minArea = SPECK * W * H;
+  const comps = [];
+  for (let i = 1; i < n; i++) {
+    const x = s[i * cols], y = s[i * cols + 1], w = s[i * cols + 2], area = s[i * cols + 4];
+    if (area < minArea) continue;
+    const touches = x === 0 || y === 0 || x + w === W;
+    const centre = 1 - 0.5 * Math.abs(c[i * 2] - W / 2) / (W / 2);
+    comps.push({ label: i, area, touches, score: area * centre * (touches ? TOUCH_PENALTY : 1) });
+  }
+  comps.sort((a, b) => b.score - a.score);
+  return { labels, comps };
+}
+
+/** 255 where `labels` equals `label`, else 0. Returns a tracked 8-bit Mat. */
+function labelMask(labels, label, t) {
+  const out = t.track(new cv.Mat(labels.rows, labels.cols, cv.CV_8UC1));
+  const l = labels.data32S, o = out.data;           // read views after allocating (Wasm memory may grow)
+  for (let i = 0; i < o.length; i++) o[i] = l[i] === label ? 255 : 0;
+  return out;
+}
+
+/**
+ * Steps 4-5: keep only the person. Pick the most dancer-like component; if it still touches the
+ * frame edge it is probably joined to furniture, so split it with a second Otsu cut on the gray
+ * values inside it (a two-level threshold), and keep the best piece that no longer touches the edge.
+ */
+function selectPerson(bin, gray, kernel, t) {
+  const { labels, comps } = components(bin, t);
+  if (!comps.length) return null;
+  const best = comps[0];
+  let mask = labelMask(labels, best.label, t);
+  const info = { components: comps.length, touchedEdge: best.touches, split: 'not-needed', gap: null };
+  if (best.touches) {
+    const o = otsuMasked(gray, mask);
+    info.gap = o ? Math.round(Math.abs(o.m0 - o.m1)) : null;
+    info.split = 'gap-too-small';
+    if (o && Math.abs(o.m0 - o.m1) >= SPLIT_GAP) {
+      info.split = 'no-free-piece';
+      let pick = null;
+      for (const darkSide of [true, false]) {          // both classes: no guess about which one is her
+        const part = t.track(new cv.Mat(bin.rows, bin.cols, cv.CV_8UC1));
+        const g = gray.data, m = mask.data, p = part.data;
+        for (let i = 0; i < p.length; i++) p[i] = (m[i] && ((g[i] <= o.t) === darkSide)) ? 255 : 0;
+        const opened = t.track(new cv.Mat());
+        cv.morphologyEx(part, opened, cv.MORPH_OPEN, kernel, new cv.Point(-1, -1), 1, cv.BORDER_CONSTANT, cv.morphologyDefaultBorderValue());
+        const r = components(opened, t);
+        if (r.comps.length && !r.comps[0].touches && (!pick || r.comps[0].score > pick.c.score)) pick = { c: r.comps[0], labels: r.labels };
+      }
+      if (pick) { mask = labelMask(pick.labels, pick.c.label, t); info.split = 'split'; }
+    }
+  }
+  return { mask, info };
+}
+
 /** Optional: refine the silhouette with GrabCut, seeded from the threshold mask. */
 function grabCutRefine(src, bin, rect, t) {
   const rgb = t.track(new cv.Mat());
@@ -152,8 +241,9 @@ function analyzeShape(imageData, opts, reference, candidates) {
     const src = t.track(cv.matFromImageData(imageData));
     const gray = t.track(new cv.Mat());
     cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
+    // 0. Denoise with a median filter: keeps the dancer's edges sharp and removes salt-and-pepper specks.
     const blur = t.track(new cv.Mat());
-    cv.GaussianBlur(gray, blur, new cv.Size(5, 5), 0, 0, cv.BORDER_DEFAULT);
+    cv.medianBlur(gray, blur, MEDIAN);
 
     // 1. Threshold: Otsu picks the cut automatically, or the user sets it with the slider.
     const bin = t.track(new cv.Mat());
@@ -177,14 +267,18 @@ function analyzeShape(imageData, opts, reference, candidates) {
     let clean = t.track(new cv.Mat());
     cv.morphologyEx(closed, clean, cv.MORPH_OPEN, kernel, anchor, 1, cv.BORDER_CONSTANT, cv.morphologyDefaultBorderValue());
 
-    // 4. The dancer is the largest outline.
+    // 4-5. Keep only the person: drop specks, score every connected component, and split her
+    //      from furniture she touches (see selectPerson). `clean` becomes her mask alone.
+    const person = selectPerson(clean, blur, kernel, t);
+    if (!person) return { ok: false, reason: 'no-shape', ms: performance.now() - t0, thresholdUsed };
+    clean = person.mask;
     let found = largestContour(t.track(clean.clone()), t);
     const minArea = 0.01 * clean.rows * clean.cols;
     if (!found.contour || found.area < minArea) {
       return { ok: false, reason: 'no-shape', ms: performance.now() - t0, thresholdUsed };
     }
 
-    // 5. Optional GrabCut refinement around the found shape.
+    // 5b. Optional GrabCut refinement around the found shape (seeded from her mask only).
     if (opts.grabcut) {
       const r = cv.boundingRect(found.contour);
       const padX = Math.round(r.width * 0.08), padY = Math.round(r.height * 0.08);
@@ -215,6 +309,7 @@ function analyzeShape(imageData, opts, reference, candidates) {
       frameCoverage: (rect.width * rect.height) / (clean.rows * clean.cols),
       thresholdUsed: thresholdUsed == null ? null : Math.round(thresholdUsed),
       points: contour.rows,
+      person: person.info,                          // how the person was selected (shown in the evaluation)
     };
 
     // 7. Compare with the reference shape: aligned-silhouette overlap (scored) + Hu moments (reported).

@@ -285,6 +285,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 .eval-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin: 8px 0 16px; }
 .eval-table th, .eval-table td { text-align: left; padding: 7px 9px; border-bottom: 1px solid rgba(255,255,255,0.12); vertical-align: top; }
 .eval-table thead th { color: var(--text-2); font-weight: 600; }
+@media (max-width: 600px) { .eval-table { display: block; overflow-x: auto; } .eval-table td { min-width: 7em; } }   /* wide tables scroll inside themselves on phones */
 .eval-score { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
 .eval-score > div { background: var(--glass-strong); border-radius: 16px; padding: 12px 18px; }
 .eval-score b { display: block; font-size: 1.9rem; font-variant-numeric: tabular-nums; }

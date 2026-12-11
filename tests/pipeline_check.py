@@ -15,13 +15,87 @@ SAMPLES = os.path.join(HERE, "..", "samples")
 MAX_SIDE = 800
 
 
+MEDIAN = 5            # median-filter aperture (edge-preserving denoise, removes salt-and-pepper)
+SPECK = 0.002         # connected components below 0.2 % of the frame are noise
+TOUCH_PENALTY = 0.25  # a component touching the left, right or top edge is probably furniture
+SPLIT_GAP = 30        # the two classes inside a merged component must differ by >= 30 gray levels
+
+
+def otsu_masked(gray, mask):
+    """Otsu's cut computed only on the gray values under `mask` (same loop as js otsuMasked)."""
+    hist = np.bincount(gray[mask > 0].ravel(), minlength=256).astype(np.float64)
+    total = hist.sum()
+    if total == 0:
+        return None
+    levels = np.arange(256)
+    sum_all = float((hist * levels).sum())
+    w0 = s0 = 0.0
+    best_t, best_var = None, -1.0
+    for t in range(256):
+        w0 += hist[t]; s0 += t * hist[t]
+        w1 = total - w0
+        if w0 == 0 or w1 == 0:
+            continue
+        m0, m1 = s0 / w0, (sum_all - s0) / w1
+        var = w0 * w1 * (m0 - m1) ** 2
+        if var > best_var:
+            best_var, best_t, best_m = var, t, (m0, m1)
+    return None if best_t is None else (best_t, best_m[0], best_m[1])
+
+
+def components(binary, min_area):
+    """Score every connected component as 'the dancer': big, central, not touching the
+    left / right / top edge (furniture and door frames do; feet may touch the bottom)."""
+    H, W = binary.shape
+    n, labels, stats, cents = cv2.connectedComponentsWithStats(binary, connectivity=8, ltype=cv2.CV_32S)
+    out = []
+    for i in range(1, n):
+        x, y, w, h, area = (int(v) for v in stats[i])
+        if area < min_area:
+            continue
+        touches = x == 0 or y == 0 or x + w == W
+        centre = 1 - 0.5 * abs(cents[i][0] - W / 2) / (W / 2)
+        out.append({"label": i, "area": area, "touches": touches,
+                    "score": area * centre * (TOUCH_PENALTY if touches else 1.0)})
+    out.sort(key=lambda c: -c["score"])
+    return labels, out
+
+
+def select_person(binary, gray, kernel):
+    """Steps 4-5: the most dancer-like component; if it still touches the frame edge it is
+    probably merged with furniture, so split it with a second Otsu on the gray values inside it."""
+    H, W = binary.shape
+    min_area = SPECK * H * W
+    labels, comps = components(binary, min_area)
+    if not comps:
+        return None
+    best = comps[0]
+    mask = np.where(labels == best["label"], 255, 0).astype(np.uint8)
+    if best["touches"]:
+        o = otsu_masked(gray, mask)
+        if o is not None and abs(o[1] - o[2]) >= SPLIT_GAP:
+            t = o[0]
+            pieces = []
+            for cls in (gray <= t, gray > t):            # both classes: no assumption about which is the dancer
+                part = np.where(cls & (mask > 0), 255, 0).astype(np.uint8)
+                part = cv2.morphologyEx(part, cv2.MORPH_OPEN, kernel)
+                lab, cs = components(part, min_area)
+                if cs:
+                    pieces.append((cs[0], lab))
+            free = [p for p in pieces if not p[0]["touches"]]
+            if free:
+                c, lab = max(free, key=lambda p: p[0]["score"])
+                mask = np.where(lab == c["label"], 255, 0).astype(np.uint8)
+    return mask
+
+
 def silhouette(bgr, cleanup=3, manual_threshold=None):
     h, w = bgr.shape[:2]
     scale = min(1.0, MAX_SIDE / max(h, w))
     if scale < 1:
         bgr = cv2.resize(bgr, (round(w * scale), round(h * scale)), interpolation=cv2.INTER_AREA)
     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-    blur = cv2.GaussianBlur(gray, (5, 5), 0)
+    blur = cv2.medianBlur(gray, MEDIAN)                 # 0. edge-preserving denoise
     if manual_threshold is None:
         _, binary = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     else:
@@ -34,7 +108,10 @@ def silhouette(bgr, cleanup=3, manual_threshold=None):
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
     binary = cv2.morphologyEx(binary, cv2.MORPH_CLOSE, kernel)
     binary = cv2.morphologyEx(binary, cv2.MORPH_OPEN, kernel)
-    contours, _ = cv2.findContours(binary, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    person = select_person(binary, blur, kernel)        # 4-5. only the person, not the furniture
+    if person is None:
+        return None
+    contours, _ = cv2.findContours(person, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     if not contours:
         return None
     c = max(contours, key=cv2.contourArea)

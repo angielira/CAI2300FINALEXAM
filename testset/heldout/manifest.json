@@ -1,0 +1,401 @@
+{
+  "about": "HELD-OUT synthetic test photos (tests/make_heldout.py). Never used to tune the pipeline; generated before the 2026-12-11 noise and person-selection change and only run to report results.",
+  "conditions": {
+    "busy": "Busy room, new furniture: armchair + lamp, bookshelf + plant, dark chair + window, or low sofa + TV",
+    "noisy-dim": "About 40 % of the light with heavy sensor noise",
+    "specks": "Plain wall with dust specks and dark scuff marks",
+    "busy-dim": "One of the busy rooms at half the light, with sensor noise"
+  },
+  "names": {
+    "arabesque": "Arabesque",
+    "penche": "Penché",
+    "attitude": "Attitude derrière",
+    "attitude-devant": "Attitude devant",
+    "developpe-devant": "Développé devant",
+    "a-la-seconde": "À la seconde",
+    "ecarte": "Écarté",
+    "retire": "Retiré",
+    "first-bras-bas": "First position, bras bas",
+    "fifth-en-haut": "Fifth position, en haut",
+    "second-plie": "Second position plié",
+    "tendu-devant": "Tendu devant",
+    "tendu-seconde": "Tendu à la seconde",
+    "fourth-croise": "Fourth position croisé",
+    "grand-jete": "Grand jeté",
+    "reverence": "Révérence",
+    "grand-plie-first": "Grand plié in first",
+    "tendu-derriere": "Tendu derrière",
+    "sous-sus": "Sous-sus",
+    "cambre": "Cambré back",
+    "port-de-bras-forward": "Port de bras forward",
+    "pas-de-chat": "Pas de chat",
+    "cabriole": "Cabriole devant",
+    "arabesque-allongee": "Arabesque allongée"
+  },
+  "levels": {
+    "beginner": {
+      "name": "Beginner",
+      "pass": 65,
+      "poses": [
+        "first-bras-bas",
+        "second-plie",
+        "fifth-en-haut",
+        "fourth-croise",
+        "grand-plie-first",
+        "tendu-devant",
+        "tendu-seconde",
+        "tendu-derriere"
+      ]
+    },
+    "intermediate": {
+      "name": "Intermediate",
+      "pass": 70,
+      "poses": [
+        "retire",
+        "sous-sus",
+        "cambre",
+        "port-de-bras-forward",
+        "developpe-devant",
+        "attitude-devant",
+        "arabesque",
+        "reverence"
+      ]
+    },
+    "advanced": {
+      "name": "Advanced",
+      "pass": 80,
+      "poses": [
+        "a-la-seconde",
+        "ecarte",
+        "attitude",
+        "penche",
+        "arabesque-allongee",
+        "cabriole",
+        "pas-de-chat",
+        "grand-jete"
+      ]
+    }
+  },
+  "images": [
+    {
+      "file": "heldout-arabesque-busy-armchair.jpg",
+      "pose": "arabesque",
+      "level": "intermediate",
+      "condition": "busy",
+      "layout": "armchair"
+    },
+    {
+      "file": "heldout-arabesque-noisy-dim.jpg",
+      "pose": "arabesque",
+      "level": "intermediate",
+      "condition": "noisy-dim"
+    },
+    {
+      "file": "heldout-penche-busy-shelf.jpg",
+      "pose": "penche",
+      "level": "advanced",
+      "condition": "busy",
+      "layout": "shelf"
+    },
+    {
+      "file": "heldout-penche-specks.jpg",
+      "pose": "penche",
+      "level": "advanced",
+      "condition": "specks"
+    },
+    {
+      "file": "heldout-attitude-busy-chair.jpg",
+      "pose": "attitude",
+      "level": "advanced",
+      "condition": "busy",
+      "layout": "chair"
+    },
+    {
+      "file": "heldout-attitude-busy-dim-sofa.jpg",
+      "pose": "attitude",
+      "level": "advanced",
+      "condition": "busy-dim",
+      "layout": "sofa"
+    },
+    {
+      "file": "heldout-attitude-devant-busy-sofa.jpg",
+      "pose": "attitude-devant",
+      "level": "intermediate",
+      "condition": "busy",
+      "layout": "sofa"
+    },
+    {
+      "file": "heldout-attitude-devant-noisy-dim.jpg",
+      "pose": "attitude-devant",
+      "level": "intermediate",
+      "condition": "noisy-dim"
+    },
+    {
+      "file": "heldout-developpe-devant-busy-armchair.jpg",
+      "pose": "developpe-devant",
+      "level": "intermediate",
+      "condition": "busy",
+      "layout": "armchair"
+    },
+    {
+      "file": "heldout-developpe-devant-specks.jpg",
+      "pose": "developpe-devant",
+      "level": "intermediate",
+      "condition": "specks"
+    },
+    {
+      "file": "heldout-a-la-seconde-busy-shelf.jpg",
+      "pose": "a-la-seconde",
+      "level": "advanced",
+      "condition": "busy",
+      "layout": "shelf"
+    },
+    {
+      "file": "heldout-a-la-seconde-busy-dim-chair.jpg",
+      "pose": "a-la-seconde",
+      "level": "advanced",
+      "condition": "busy-dim",
+      "layout": "chair"
+    },
+    {
+      "file": "heldout-ecarte-busy-chair.jpg",
+      "pose": "ecarte",
+      "level": "advanced",
+      "condition": "busy",
+      "layout": "chair"
+    },
+    {
+      "file": "heldout-ecarte-noisy-dim.jpg",
+      "pose": "ecarte",
+      "level": "advanced",
+      "condition": "noisy-dim"
+    },
+    {
+      "file": "heldout-retire-busy-sofa.jpg",
+      "pose": "retire",
+      "level": "intermediate",
+      "condition": "busy",
+      "layout": "sofa"
+    },
+    {
+      "file": "heldout-retire-specks.jpg",
+      "pose": "retire",
+      "level": "intermediate",
+      "condition": "specks"
+    },
+    {
+      "file": "heldout-first-bras-bas-busy-armchair.jpg",
+      "pose": "first-bras-bas",
+      "level": "beginner",
+      "condition": "busy",
+      "layout": "armchair"
+    },
+    {
+      "file": "heldout-first-bras-bas-busy-dim-shelf.jpg",
+      "pose": "first-bras-bas",
+      "level": "beginner",
+      "condition": "busy-dim",
+      "layout": "shelf"
+    },
+    {
+      "file": "heldout-fifth-en-haut-busy-shelf.jpg",
+      "pose": "fifth-en-haut",
+      "level": "beginner",
+      "condition": "busy",
+      "layout": "shelf"
+    },
+    {
+      "file": "heldout-fifth-en-haut-noisy-dim.jpg",
+      "pose": "fifth-en-haut",
+      "level": "beginner",
+      "condition": "noisy-dim"
+    },
+    {
+      "file": "heldout-second-plie-busy-chair.jpg",
+      "pose": "second-plie",
+      "level": "beginner",
+      "condition": "busy",
+      "layout": "chair"
+    },
+    {
+      "file": "heldout-second-plie-specks.jpg",
+      "pose": "second-plie",
+      "level": "beginner",
+      "condition": "specks"
+    },
+    {
+      "file": "heldout-tendu-devant-busy-sofa.jpg",
+      "pose": "tendu-devant",
+      "level": "beginner",
+      "condition": "busy",
+      "layout": "sofa"
+    },
+    {
+      "file": "heldout-tendu-devant-busy-dim-armchair.jpg",
+      "pose": "tendu-devant",
+      "level": "beginner",
+      "condition": "busy-dim",
+      "layout": "armchair"
+    },
+    {
+      "file": "heldout-tendu-seconde-busy-armchair.jpg",
+      "pose": "tendu-seconde",
+      "level": "beginner",
+      "condition": "busy",
+      "layout": "armchair"
+    },
+    {
+      "file": "heldout-tendu-seconde-noisy-dim.jpg",
+      "pose": "tendu-seconde",
+      "level": "beginner",
+      "condition": "noisy-dim"
+    },
+    {
+      "file": "heldout-fourth-croise-busy-shelf.jpg",
+      "pose": "fourth-croise",
+      "level": "beginner",
+      "condition": "busy",
+      "layout": "shelf"
+    },
+    {
+      "file": "heldout-fourth-croise-specks.jpg",
+      "pose": "fourth-croise",
+      "level": "beginner",
+      "condition": "specks"
+    },
+    {
+      "file": "heldout-grand-jete-busy-chair.jpg",
+      "pose": "grand-jete",
+      "level": "advanced",
+      "condition": "busy",
+      "layout": "chair"
+    },
+    {
+      "file": "heldout-grand-jete-busy-dim-sofa.jpg",
+      "pose": "grand-jete",
+      "level": "advanced",
+      "condition": "busy-dim",
+      "layout": "sofa"
+    },
+    {
+      "file": "heldout-reverence-busy-sofa.jpg",
+      "pose": "reverence",
+      "level": "intermediate",
+      "condition": "busy",
+      "layout": "sofa"
+    },
+    {
+      "file": "heldout-reverence-noisy-dim.jpg",
+      "pose": "reverence",
+      "level": "intermediate",
+      "condition": "noisy-dim"
+    },
+    {
+      "file": "heldout-grand-plie-first-busy-armchair.jpg",
+      "pose": "grand-plie-first",
+      "level": "beginner",
+      "condition": "busy",
+      "layout": "armchair"
+    },
+    {
+      "file": "heldout-grand-plie-first-specks.jpg",
+      "pose": "grand-plie-first",
+      "level": "beginner",
+      "condition": "specks"
+    },
+    {
+      "file": "heldout-tendu-derriere-busy-shelf.jpg",
+      "pose": "tendu-derriere",
+      "level": "beginner",
+      "condition": "busy",
+      "layout": "shelf"
+    },
+    {
+      "file": "heldout-tendu-derriere-busy-dim-chair.jpg",
+      "pose": "tendu-derriere",
+      "level": "beginner",
+      "condition": "busy-dim",
+      "layout": "chair"
+    },
+    {
+      "file": "heldout-sous-sus-busy-chair.jpg",
+      "pose": "sous-sus",
+      "level": "intermediate",
+      "condition": "busy",
+      "layout": "chair"
+    },
+    {
+      "file": "heldout-sous-sus-noisy-dim.jpg",
+      "pose": "sous-sus",
+      "level": "intermediate",
+      "condition": "noisy-dim"
+    },
+    {
+      "file": "heldout-cambre-busy-sofa.jpg",
+      "pose": "cambre",
+      "level": "intermediate",
+      "condition": "busy",
+      "layout": "sofa"
+    },
+    {
+      "file": "heldout-cambre-specks.jpg",
+      "pose": "cambre",
+      "level": "intermediate",
+      "condition": "specks"
+    },
+    {
+      "file": "heldout-port-de-bras-forward-busy-armchair.jpg",
+      "pose": "port-de-bras-forward",
+      "level": "intermediate",
+      "condition": "busy",
+      "layout": "armchair"
+    },
+    {
+      "file": "heldout-port-de-bras-forward-busy-dim-shelf.jpg",
+      "pose": "port-de-bras-forward",
+      "level": "intermediate",
+      "condition": "busy-dim",
+      "layout": "shelf"
+    },
+    {
+      "file": "heldout-pas-de-chat-busy-shelf.jpg",
+      "pose": "pas-de-chat",
+      "level": "advanced",
+      "condition": "busy",
+      "layout": "shelf"
+    },
+    {
+      "file": "heldout-pas-de-chat-noisy-dim.jpg",
+      "pose": "pas-de-chat",
+      "level": "advanced",
+      "condition": "noisy-dim"
+    },
+    {
+      "file": "heldout-cabriole-busy-chair.jpg",
+      "pose": "cabriole",
+      "level": "advanced",
+      "condition": "busy",
+      "layout": "chair"
+    },
+    {
+      "file": "heldout-cabriole-specks.jpg",
+      "pose": "cabriole",
+      "level": "advanced",
+      "condition": "specks"
+    },
+    {
+      "file": "heldout-arabesque-allongee-busy-sofa.jpg",
+      "pose": "arabesque-allongee",
+      "level": "advanced",
+      "condition": "busy",
+      "layout": "sofa"
+    },
+    {
+      "file": "heldout-arabesque-allongee-busy-dim-armchair.jpg",
+      "pose": "arabesque-allongee",
+      "level": "advanced",
+      "condition": "busy-dim",
+      "layout": "armchair"
+    }
+  ]
+}
