@@ -4,10 +4,14 @@
  * - OpenCV.js (~10 MB): cache first after the first successful download.
  * "Reset app data" deletes these caches and unregisters this worker.
  */
-const CACHE = 'ballet-poses-v7';   // bumped: 24 poses in 3 levels of training (8 new samples, HTML, CSS, app.js, evaluate.js)
+const CACHE = 'ballet-poses-v8';   // bumped: Pointe & Blush restyle (CSS, index.html hero, self-hosted fonts)
 const APP_SHELL = [
   './', 'index.html', 'how-it-works.html', 'resources.html',
-  'css/app.css', 'js/app.js', 'js/db.js', 'js/pipeline.js', 'js/evaluate.js', 'shape.worker.js',
+  'css/app.css', 'js/app.js',
+  'fonts/cormorant-garamond-latin-500-normal.woff2', 'fonts/cormorant-garamond-latin-500-italic.woff2',
+  'fonts/cormorant-garamond-latin-600-normal.woff2', 'fonts/cormorant-garamond-latin-600-italic.woff2',
+  'fonts/jost-latin-300-normal.woff2', 'fonts/jost-latin-400-normal.woff2', 'fonts/jost-latin-500-normal.woff2',
+  'js/db.js', 'js/pipeline.js', 'js/evaluate.js', 'shape.worker.js',
   'samples/ballet-a-la-seconde-reference.jpg', 'samples/ballet-a-la-seconde-attempt.jpg',
   'samples/ballet-arabesque-reference.jpg', 'samples/ballet-arabesque-attempt.jpg',
   'samples/ballet-arabesque-allongee-reference.jpg', 'samples/ballet-arabesque-allongee-attempt.jpg',
