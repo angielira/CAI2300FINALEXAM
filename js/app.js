@@ -17,7 +17,9 @@
     $('status-text').textContent = text;
   }
 
+  let bannerSeq = 0;
   function showBanner(html, actions = [], kind = '') {
+    bannerSeq++;
     const b = $('banner');
     b.dataset.kind = kind;
     b.innerHTML = html;
@@ -30,6 +32,8 @@
     b.hidden = false;
   }
   function hideBanner() { $('banner').hidden = true; }
+  /** Hide the banner just shown after `ms`, but never a newer one (e.g. "Intermediate unlocked!"). */
+  function autoHideBanner(ms) { const seq = bannerSeq; setTimeout(() => { if (seq === bannerSeq) hideBanner(); }, ms); }
 
   // ---------------------------------------------------------------- worker client (Forge)
   class VisionWorker {
@@ -101,14 +105,34 @@
   // Hide only a banner of this kind (an OpenCV error), never e.g. the library-blocked banner.
   function hideBannerIf(kind) { if ($('banner').dataset.kind === kind) hideBanner(); }
 
-  // ---------------------------------------------------------------- ballet pose gallery (Margot)
+  // ---------------------------------------------------------------- ballet pose gallery and levels (Margot)
+  // Levels of training. Pass marks proposed by Margot and Iris (see docs/06): Beginner 65 % is just above
+  // the highest wrong-pose score on the samples (first vs fifth position, 64 %). A level unlocks when
+  // `need` poses of the level before it have been passed. Keep in sync with LEVELS in tests/make_samples.py.
+  const LEVELS = [
+    { id: 'beginner', name: 'Beginner', pass: 65, unlock: null },
+    { id: 'intermediate', name: 'Intermediate', pass: 70, unlock: { from: 'beginner', need: 5 } },
+    { id: 'advanced', name: 'Advanced', pass: 80, unlock: { from: 'intermediate', need: 5 } },
+  ];
   const POSES = [
-    ['arabesque', 'Arabesque'], ['penche', 'Penché'], ['attitude', 'Attitude derrière'], ['attitude-devant', 'Attitude devant'],
-    ['developpe-devant', 'Développé devant'], ['a-la-seconde', 'À la seconde'], ['ecarte', 'Écarté'], ['retire', 'Retiré'],
-    ['first-bras-bas', 'First position, bras bas'], ['fifth-en-haut', 'Fifth position, en haut'], ['second-plie', 'Second position plié'],
-    ['tendu-devant', 'Tendu devant'], ['tendu-seconde', 'Tendu à la seconde'], ['fourth-croise', 'Fourth position croisé'],
-    ['grand-jete', 'Grand jeté'], ['reverence', 'Révérence'],
-  ].map(([slug, name]) => ({ slug, name, ref: `samples/ballet-${slug}-reference.jpg`, attempt: `samples/ballet-${slug}-attempt.jpg` }));
+    // Beginner: positions, pliés and tendus
+    ['first-bras-bas', 'First position, bras bas', 'beginner'], ['second-plie', 'Second position plié', 'beginner'],
+    ['fifth-en-haut', 'Fifth position, en haut', 'beginner'], ['fourth-croise', 'Fourth position croisé', 'beginner'],
+    ['grand-plie-first', 'Grand plié in first', 'beginner'], ['tendu-devant', 'Tendu devant', 'beginner'],
+    ['tendu-seconde', 'Tendu à la seconde', 'beginner'], ['tendu-derriere', 'Tendu derrière', 'beginner'],
+    // Intermediate: retiré, port de bras, first extensions, the bow
+    ['retire', 'Retiré', 'intermediate'], ['sous-sus', 'Sous-sus', 'intermediate'], ['cambre', 'Cambré back', 'intermediate'],
+    ['port-de-bras-forward', 'Port de bras forward', 'intermediate'], ['developpe-devant', 'Développé devant', 'intermediate'],
+    ['attitude-devant', 'Attitude devant', 'intermediate'], ['arabesque', 'Arabesque', 'intermediate'], ['reverence', 'Révérence', 'intermediate'],
+    // Advanced: high extensions, balances and jumps
+    ['a-la-seconde', 'À la seconde', 'advanced'], ['ecarte', 'Écarté', 'advanced'], ['attitude', 'Attitude derrière', 'advanced'],
+    ['penche', 'Penché', 'advanced'], ['arabesque-allongee', 'Arabesque allongée', 'advanced'], ['cabriole', 'Cabriole devant', 'advanced'],
+    ['pas-de-chat', 'Pas de chat', 'advanced'], ['grand-jete', 'Grand jeté', 'advanced'],
+  ].map(([slug, name, level]) => ({ slug, name, level, ref: `samples/ballet-${slug}-reference.jpg`, attempt: `samples/ballet-${slug}-attempt.jpg` }));
+  const LEVEL_BY_ID = new Map(LEVELS.map((l) => [l.id, l]));
+  const POSE_BY_NAME = new Map(POSES.map((p) => [p.name, p]));
+  /** The gallery pose (and so the level) a library reference stands for: matched by name, as "Add all poses" names them. */
+  function poseOfRef(ref) { return ref ? POSE_BY_NAME.get(ref.name) || null : null; }
 
   // ---------------------------------------------------------------- state
   const state = {
@@ -116,7 +140,11 @@
     suggestedName: '',
     last: null,               // last successful result
     refs: [],
-    settings: { threshold: null, thresholdValue: 120, cleanup: 3, grabcut: false, ghost: true, autosave: true, refId: '' },
+    settings: { threshold: null, thresholdValue: 120, cleanup: 3, grabcut: false, ghost: true, autosave: true, refId: '',
+      level: 'beginner', unlockAll: false },
+    // Progress is derived from the saved attempts (no extra store): slug -> best score, and the passed slugs.
+    progress: { best: new Map(), passed: new Set() },
+    progressLoaded: false,
     busy: false,
     urls: new Set(),
   };
@@ -245,7 +273,23 @@
     $('score-title').textContent = `Match with “${ref.name}”`;
     $('coach').textContent = coachText(score.total, score.parts, metrics, ref)
       + ` (overlap ${score.parts.shape}%, proportions ${score.parts.proportions}%, openness ${score.parts.openness}%)`;
+    showVerdict(score.total, ref);
     row.hidden = false;
+  }
+
+  /** Did this attempt pass the pass mark of its pose's level? Only for references that are gallery poses. */
+  function showVerdict(total, ref) {
+    const el = $('level-verdict');
+    const pose = poseOfRef(ref);
+    if (!pose) { el.hidden = true; return; }
+    const level = LEVEL_BY_ID.get(pose.level);
+    const passed = total >= level.pass;
+    el.className = `verdict ${passed ? 'pass' : 'fail'}`;
+    el.innerHTML = passed
+      ? `<b>Passed</b> · ${escapeHtml(level.name)} pass mark ${level.pass}%`
+      : `<b>Not passed yet</b> · ${escapeHtml(level.name)} needs ${level.pass}%, ${level.pass - total} point${level.pass - total === 1 ? '' : 's'} to go`;
+    if (!state.settings.autosave) el.innerHTML += ' · <span>not recorded: saving attempts is off</span>';
+    el.hidden = false;
   }
 
   // ---------------------------------------------------------------- analyse
@@ -269,7 +313,7 @@
       setStatus('ready', $('status-text').textContent.startsWith('Ready') ? $('status-text').textContent : 'Ready');
       if (!result.ok) {
         state.last = null;
-        $('score-row').hidden = true; $('metrics').hidden = true; $('save-ref').hidden = true; $('ranking').hidden = true;
+        $('score-row').hidden = true; $('level-verdict').hidden = true; $('metrics').hidden = true; $('save-ref').hidden = true; $('ranking').hidden = true;
         $('canvas').classList.add('hidden'); $('empty').hidden = false;
         $('empty').innerHTML = '<p><strong>No dancer found.</strong><br>Try a plainer wall, switch the threshold to Manual and move the slider, or turn on GrabCut.</p>';
         $('perf').textContent = `Looked for ${Math.round(result.ms)} ms.`;
@@ -326,7 +370,7 @@
       await renderLibrary();
       $('save-ref').hidden = true;
       showBanner(`Saved “${escapeHtml(name)}”. It is now selected: open an attempt photo to get a score.`);
-      setTimeout(hideBanner, 4000);
+      autoHideBanner(4000);
     } catch (err) { libraryError(err); }
   }
 
@@ -347,6 +391,7 @@
     state.urls.clear();
     const [refs, attempts] = await Promise.all([DB.listReferences(), DB.listAttempts()]);
     state.refs = refs;
+    updateProgress(attempts);
 
     // Reference select
     const sel = $('ref-select');
@@ -420,24 +465,115 @@
   ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f && f.type.startsWith('image/')) analyze(f); });
 
-  function renderGallery() {
-    $('samples').innerHTML = POSES.map((p) => `
-      <div class="pose" role="listitem">
-        <img src="${p.ref}" alt="" loading="lazy">
-        <span class="pose-name">${escapeHtml(p.name)}</span>
-        <span class="pose-btns">
-          <button class="sample btn btn-small" type="button" data-src="${p.ref}" data-name="${escapeHtml(p.name)}" aria-label="${escapeHtml(p.name)} reference photo">Reference</button>
-          <button class="sample btn btn-small" type="button" data-src="${p.attempt}" data-pose="${escapeHtml(p.name)}" aria-label="${escapeHtml(p.name)} attempt photo">Attempt</button>
-        </span>
-      </div>`).join('');
+  // ---------------------------------------------------------------- levels of training
+  /** Progress from the saved attempts: an attempt counts for a pose when its reference has that pose's name. */
+  function computeProgress(attempts) {
+    const best = new Map(), passed = new Set();
+    for (const a of attempts) {
+      const pose = POSE_BY_NAME.get(a.refName);
+      if (!pose || typeof a.score !== 'number') continue;
+      if (!best.has(pose.slug) || a.score > best.get(pose.slug)) best.set(pose.slug, a.score);
+      if (a.score >= LEVEL_BY_ID.get(pose.level).pass) passed.add(pose.slug);
+    }
+    return { best, passed };
   }
+  const passedIn = (levelId, progress = state.progress) => POSES.filter((p) => p.level === levelId && progress.passed.has(p.slug)).length;
+  /** Earned unlock (ignores the teacher switch): the level before is unlocked and enough of its poses are passed. */
+  function earned(level, progress = state.progress) {
+    if (!level.unlock) return true;
+    return earned(LEVEL_BY_ID.get(level.unlock.from), progress) && passedIn(level.unlock.from, progress) >= level.unlock.need;
+  }
+  const isOpen = (level) => state.settings.unlockAll || earned(level);
+
+  function updateProgress(attempts) {
+    const before = state.progress;
+    const next = computeProgress(attempts);
+    const newly = state.progressLoaded ? LEVELS.filter((l) => !earned(l, before) && earned(l, next)) : [];
+    state.progress = next; state.progressLoaded = true;
+    renderGallery();
+    if (newly.length) {
+      const l = newly[newly.length - 1];
+      showBanner(`<strong>${escapeHtml(l.name)} unlocked!</strong> You passed ${l.unlock.need} ${escapeHtml(LEVEL_BY_ID.get(l.unlock.from).name)} poses. Its poses are now open in the gallery (pass mark ${l.pass}%).`,
+        [['Show me', () => { selectLevel(l.id); hideBanner(); }]]);
+    }
+  }
+
+  function lockNote(level) {
+    const from = LEVEL_BY_ID.get(level.unlock.from);
+    const have = passedIn(from.id);
+    if (!earned(from)) return `Locked. Unlock ${escapeHtml(from.name)} first, then pass ${level.unlock.need} of its 8 poses at ${from.pass}% or more.`;
+    return `Locked. Pass ${level.unlock.need} of the 8 ${escapeHtml(from.name)} poses at ${from.pass}% or more to unlock: ${have} of ${level.unlock.need} so far.`;
+  }
+
+  function selectLevel(id) {
+    if (!LEVEL_BY_ID.has(id)) id = 'beginner';
+    const changed = state.settings.level !== id;
+    state.settings.level = id; persistSettings();
+    renderGallery();
+    if (changed) $('samples').scrollTop = 0;
+  }
+
+  function renderGallery() {
+    // Re-rendered after every saved attempt (scores and locks change), so keep the list's scroll
+    // position and the focused button: otherwise the list jumps to the top under the user's pointer.
+    const list = $('samples');
+    const scrollTop = list.scrollTop;
+    const focused = document.activeElement;
+    const refocus = focused && list.contains(focused) && focused.dataset.src ? focused.dataset.src
+      : focused && $('level-tabs').contains(focused) ? `tab:${focused.dataset.level}` : null;
+    const current = LEVEL_BY_ID.has(state.settings.level) ? state.settings.level : 'beginner';
+    $('level-tabs').innerHTML = LEVELS.map((l) => {
+      const open = isOpen(l);
+      return `<button type="button" role="tab" id="tab-level-${l.id}" aria-controls="level-${l.id}" aria-selected="${l.id === current}" data-level="${l.id}">`
+        + `<span>${escapeHtml(l.name)}</span>`
+        + `<small aria-hidden="true">${open ? '' : '🔒 '}${passedIn(l.id)}/8</small><span class="sr-only">${open ? '' : ', locked'}, ${passedIn(l.id)} of 8 passed</span></button>`;
+    }).join('');
+    $('samples').innerHTML = LEVELS.map((l) => {
+      const open = isOpen(l);
+      const note = open
+        ? `Pass mark <b>${l.pass}%</b> · ${passedIn(l.id)} of 8 passed${!earned(l) ? ' · <span class="preview">open in teacher preview</span>' : ''}`
+        : lockNote(l);
+      return `<section class="level${open ? '' : ' locked'}" id="level-${l.id}" role="tabpanel" aria-labelledby="tab-level-${l.id}" data-level="${l.id}"${l.id === current ? '' : ' hidden'}>
+        <p class="level-info${open ? '' : ' lock-note'}">${note}</p>
+        <div class="level-poses" role="list" aria-label="${escapeHtml(l.name)} poses">${POSES.filter((p) => p.level === l.id).map((p) => {
+          const best = state.progress.best.get(p.slug);
+          const passed = state.progress.passed.has(p.slug);
+          const dis = open ? '' : ' disabled';
+          return `
+          <div class="pose${passed ? ' passed' : ''}" role="listitem" data-slug="${p.slug}">
+            <img src="${p.ref}" alt="" loading="lazy">
+            <span class="pose-name">${escapeHtml(p.name)}${best != null ? ` <span class="pose-best ${passed ? 'ok' : ''}" title="Best score">${passed ? '✓ ' : ''}${best}%</span>` : ''}</span>
+            <span class="pose-btns">
+              <button class="sample btn btn-small" type="button" data-src="${p.ref}" data-name="${escapeHtml(p.name)}" aria-label="${escapeHtml(p.name)} reference photo"${dis}>Reference</button>
+              <button class="sample btn btn-small" type="button" data-src="${p.attempt}" data-pose="${escapeHtml(p.name)}" aria-label="${escapeHtml(p.name)} attempt photo"${dis}>Attempt</button>
+            </span>
+          </div>`;
+        }).join('')}</div>
+      </section>`;
+    }).join('');
+    $('unlock-all').checked = !!state.settings.unlockAll;
+    $('autosave-note').hidden = state.settings.autosave;
+    list.scrollTop = scrollTop;
+    if (refocus) {
+      const el = refocus.startsWith('tab:') ? $(`tab-level-${refocus.slice(4)}`) : list.querySelector(`.sample[data-src="${refocus}"]`);
+      if (el && !el.disabled) el.focus({ preventScroll: true });
+    }
+  }
+  $('level-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-level]'); if (b) selectLevel(b.dataset.level); });
+  $('level-tabs').addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const i = LEVELS.findIndex((l) => l.id === state.settings.level);
+    const next = LEVELS[(i + (e.key === 'ArrowRight' ? 1 : LEVELS.length - 1)) % LEVELS.length];
+    selectLevel(next.id); $(`tab-level-${next.id}`).focus();
+  });
+  $('unlock-all').addEventListener('change', (e) => { state.settings.unlockAll = e.target.checked; persistSettings(); renderGallery(); });
 
   // Add every gallery pose to the library as a reference (skips names already there).
   async function addAllPoses() {
     const btn = $('btn-add-all');
     const have = new Set(state.refs.map((r) => r.name));
     const todo = POSES.filter((p) => !have.has(p.name));
-    if (!todo.length) { showBanner('All 16 poses are already in your library.'); setTimeout(hideBanner, 3000); return; }
+    if (!todo.length) { showBanner(`All ${POSES.length} poses are already in your library.`); autoHideBanner(3000); return; }
     state.busy = true; updateBusy();
     let added = 0;
     try {
@@ -457,11 +593,11 @@
       }
       await renderLibrary();
       showBanner(`Added ${added} pose${added === 1 ? '' : 's'} to your library. Open any <em>Attempt</em> to get a score and see which pose it looks like.`);
-      setTimeout(hideBanner, 5000);
+      autoHideBanner(5000);
     } catch (err) {
       libraryError(err);
     } finally {
-      btn.textContent = 'Add all 16 poses to my library';
+      btn.textContent = `Add all ${POSES.length} poses to my library`;
       state.busy = false; updateBusy();
       await renderLibrary().catch(() => {});
     }
@@ -500,7 +636,7 @@
   $('cleanup').addEventListener('input', (e) => { state.settings.cleanup = Number(e.target.value); $('cleanup-out').textContent = e.target.value; persistSettings(); });
   $('cleanup').addEventListener('change', () => { if (state.blob && cvReady) analyze(state.blob, state.suggestedName); });
   for (const id of ['grabcut', 'ghost', 'autosave']) {
-    $(id).addEventListener('change', (e) => { state.settings[id] = e.target.checked; persistSettings(); });
+    $(id).addEventListener('change', (e) => { state.settings[id] = e.target.checked; persistSettings(); if (id === 'autosave') renderGallery(); });
   }
   $('btn-rerun').addEventListener('click', () => analyze(state.blob, state.suggestedName));
   $('btn-save-ref').addEventListener('click', saveReference);
@@ -603,6 +739,7 @@
       const saved = await DB.getSettings();
       if (saved) { delete saved.key; Object.assign(state.settings, saved); }
       applySettingsToUI();
+      renderGallery();
       await renderLibrary();
     } catch (err) {
       $('lib-art').hidden = true;
@@ -619,5 +756,5 @@
   }
 
   // Exposed for the QA tests only.
-  window.__ballet = { state, vision, renderLibrary, addAllPoses, POSES };
+  window.__ballet = { state, vision, renderLibrary, renderGallery, addAllPoses, computeProgress, POSES, LEVELS };
 })();

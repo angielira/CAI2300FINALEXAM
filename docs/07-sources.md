@@ -12,5 +12,6 @@
 | https://developer.chrome.com/docs/devtools/storage/indexeddb | 05 | **Not fetched** (approval needed). Steps match Chrome's Application panel. |
 | https://code.claude.com/docs/en/sub-agents, https://code.claude.com/docs/en/skills | agents and skills | **Not fetched** (approval needed). Format follows the documented frontmatter (`name`, `description`, `tools`, `model`, `skills`). |
 | https://developer.apple.com/design/human-interface-guidelines/ | designers | **Not fetched**. Principles summarised as known. |
+| https://www.abt.org/explore/learn/ballet-dictionary/ | 06, ballet coach (pose definitions, levels, 2026-12-10) | **Not fetched** (sandbox). Pose definitions written from classical vocabulary as known; re-verify there. |
 
 To refresh any "not fetched" note: open the link, compare, and update the note in `docs/` and in `knowledge/<agent>/docs/`.

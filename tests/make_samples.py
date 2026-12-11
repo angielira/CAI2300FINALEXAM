@@ -98,6 +98,15 @@ POSES = {
     # --- jumps and bows
     "grand-jete":        dict(torso=-88, arms=[(-40, -30), (200, 190)], legs=[(5, 0), (172, 178)], dy=-140),
     "reverence":         dict(torso=-66, arms=[(140, 150), (42, 32)], legs=[(92, 92), (128, 128)]),
+    # --- added 2026-12-10 (levels of training): Margot chose them, Iris checked recognition
+    "grand-plie-first":  dict(torso=-90, arms=[(118, 60), (62, 120)], legs=[(30, 140), (150, 40)], dy=75),
+    "tendu-derriere":    dict(torso=-88, arms=[(-120, -55), (-60, -125)], legs=[(86, 88), (122, 120)]),
+    "sous-sus":          dict(torso=-90, arms=[(175, 180), (5, 0)], legs=[(87, 93), (93, 87)]),
+    "cambre":            dict(torso=-118, arms=[(-150, -115), (-115, -155)], legs=[(88, 90), (92, 90)]),
+    "port-de-bras-forward": dict(torso=30, arms=[(80, 95), (100, 85)], legs=[(88, 90), (92, 90)], dy=-60),
+    "pas-de-chat":       dict(torso=-90, arms=[(-130, -60), (20, 10)], legs=[(-8, 118), (188, 62)], dy=-140),
+    "cabriole":          dict(torso=-98, arms=[(-125, -70), (200, 195)], legs=[(-32, -32), (-22, -22)], dy=-60),
+    "arabesque-allongee": dict(torso=-58, arms=[(-16, -12), (-4, -2)], legs=[(92, 90), (172, 176)]),
 }
 NAMES = {
     "arabesque": "Arabesque", "penche": "Penché", "attitude": "Attitude derrière", "attitude-devant": "Attitude devant",
@@ -105,7 +114,24 @@ NAMES = {
     "first-bras-bas": "First position, bras bas", "fifth-en-haut": "Fifth position, en haut", "second-plie": "Second position plié",
     "tendu-devant": "Tendu devant", "tendu-seconde": "Tendu à la seconde", "fourth-croise": "Fourth position croisé",
     "grand-jete": "Grand jeté", "reverence": "Révérence",
+    "grand-plie-first": "Grand plié in first", "tendu-derriere": "Tendu derrière", "sous-sus": "Sous-sus",
+    "cambre": "Cambré back", "port-de-bras-forward": "Port de bras forward", "pas-de-chat": "Pas de chat",
+    "cabriole": "Cabriole devant", "arabesque-allongee": "Arabesque allongée",
 }
+
+# Levels of training (Margot). Pass marks proposed by Margot and Iris: Beginner 65 % is just
+# above the highest wrong-pose score on the samples (first vs fifth position, 64 %).
+# Keep in sync with LEVELS / POSES in js/app.js.
+LEVELS = {
+    "beginner":     dict(name="Beginner", pass_mark=65, poses=["first-bras-bas", "second-plie", "fifth-en-haut", "fourth-croise",
+                                                         "grand-plie-first", "tendu-devant", "tendu-seconde", "tendu-derriere"]),
+    "intermediate": dict(name="Intermediate", pass_mark=70, poses=["retire", "sous-sus", "cambre", "port-de-bras-forward",
+                                                             "developpe-devant", "attitude-devant", "arabesque", "reverence"]),
+    "advanced":     dict(name="Advanced", pass_mark=80, poses=["a-la-seconde", "ecarte", "attitude", "penche",
+                                                         "arabesque-allongee", "cabriole", "pas-de-chat", "grand-jete"]),
+}
+LEVEL_OF = {pose: lvl for lvl, v in LEVELS.items() for pose in v["poses"]}
+assert sorted(LEVEL_OF) == sorted(POSES), "every pose needs exactly one level"
 
 
 def ballet(pose, jitter=0.0, s=1.0, x=450, y=640):

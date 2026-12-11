@@ -136,15 +136,38 @@ button { font: inherit; color: inherit; }
 .sample:hover { outline: 2px solid color-mix(in srgb, var(--accent) 40%, transparent); }
 
 /* Ballet pose gallery */
-.poses { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 10px; max-height: 430px; overflow-y: auto;
-  padding: 2px 4px 2px 2px; overscroll-behavior: contain; }
+.poses { margin-top: 8px; }   /* 8 poses per level: no nested scroll area (it moved under the pointer on re-render) */
+.level-poses { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .pose { display: grid; grid-template-columns: 44px 1fr; grid-template-rows: auto auto; gap: 2px 8px; align-items: center;
   padding: 6px; border-radius: var(--radius-sm); border: 1px solid var(--stroke); background: var(--glass-strong); }
 .pose img { grid-row: 1 / 3; width: 44px; height: 54px; object-fit: cover; border-radius: 8px; }
 .pose-name { font-size: 0.8rem; font-weight: 700; line-height: 1.2; }
 .pose-btns { display: flex; gap: 4px; flex-wrap: wrap; }
 .pose-btns .btn { padding: 3px 9px; font-size: 0.72rem; border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 8%, var(--glass-strong)); }
-@media (max-width: 1100px) and (min-width: 721px) { .poses { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) and (min-width: 721px) { .level-poses { grid-template-columns: 1fr; } }
+
+/* Levels of training: tabs, pass marks, locked levels (Wren: flow, Sable: look) */
+.level-tabs { display: flex; width: 100%; margin-top: 12px; }
+.level-tabs button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  padding: 6px 4px; min-height: 44px; border-radius: 16px; font-size: 0.82rem; line-height: 1.15; }
+.level-tabs { border-radius: 19px; }
+.level-tabs small { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-2); font-size: 0.72rem; }
+.level-info { margin: 0 0 8px; font-size: 0.84rem; color: var(--text-2); }
+.level-info b { color: var(--text); }
+.level-info .preview { color: var(--accent-2); font-weight: 600; }
+.lock-note { padding: 8px 12px; border-radius: var(--radius-sm); border: 1px dashed color-mix(in srgb, var(--text) 25%, transparent);
+  color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); }
+.level.locked .pose { opacity: 0.5; filter: grayscale(1); }
+.level.locked .pose .btn { cursor: not-allowed; }
+.pose.passed { border-color: color-mix(in srgb, var(--ok) 55%, transparent); }
+.pose-best { font-size: 0.7rem; font-weight: 700; color: var(--text-2); white-space: nowrap; }
+.pose-best.ok { color: color-mix(in srgb, var(--ok) 80%, var(--text)); }
+.toggle.teacher { margin-top: 12px; font-size: 0.86rem; }
+.score-text .verdict { margin: 6px 0 0; display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.84rem;
+  background: color-mix(in srgb, var(--accent) 14%, var(--glass-strong)); color: var(--text); }
+.score-text .verdict.pass { background: color-mix(in srgb, var(--ok) 22%, var(--glass-strong)); }
+.verdict span { color: var(--text-2); }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 /* Pose recognition */
 .ranking { margin-top: 12px; padding: 10px 14px; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent-2) 14%, var(--glass-strong));

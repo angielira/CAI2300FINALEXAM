@@ -4,24 +4,32 @@
  * - OpenCV.js (~10 MB): cache first after the first successful download.
  * "Reset app data" deletes these caches and unregisters this worker.
  */
-const CACHE = 'ballet-poses-v6';   // bumped: decorative ballet slippers (HTML, CSS, app.js)
+const CACHE = 'ballet-poses-v7';   // bumped: 24 poses in 3 levels of training (8 new samples, HTML, CSS, app.js, evaluate.js)
 const APP_SHELL = [
   './', 'index.html', 'how-it-works.html', 'resources.html',
   'css/app.css', 'js/app.js', 'js/db.js', 'js/pipeline.js', 'js/evaluate.js', 'shape.worker.js',
   'samples/ballet-a-la-seconde-reference.jpg', 'samples/ballet-a-la-seconde-attempt.jpg',
   'samples/ballet-arabesque-reference.jpg', 'samples/ballet-arabesque-attempt.jpg',
+  'samples/ballet-arabesque-allongee-reference.jpg', 'samples/ballet-arabesque-allongee-attempt.jpg',
   'samples/ballet-attitude-reference.jpg', 'samples/ballet-attitude-attempt.jpg',
   'samples/ballet-attitude-devant-reference.jpg', 'samples/ballet-attitude-devant-attempt.jpg',
+  'samples/ballet-cabriole-reference.jpg', 'samples/ballet-cabriole-attempt.jpg',
+  'samples/ballet-cambre-reference.jpg', 'samples/ballet-cambre-attempt.jpg',
   'samples/ballet-developpe-devant-reference.jpg', 'samples/ballet-developpe-devant-attempt.jpg',
   'samples/ballet-ecarte-reference.jpg', 'samples/ballet-ecarte-attempt.jpg',
   'samples/ballet-fifth-en-haut-reference.jpg', 'samples/ballet-fifth-en-haut-attempt.jpg',
   'samples/ballet-first-bras-bas-reference.jpg', 'samples/ballet-first-bras-bas-attempt.jpg',
   'samples/ballet-fourth-croise-reference.jpg', 'samples/ballet-fourth-croise-attempt.jpg',
   'samples/ballet-grand-jete-reference.jpg', 'samples/ballet-grand-jete-attempt.jpg',
+  'samples/ballet-grand-plie-first-reference.jpg', 'samples/ballet-grand-plie-first-attempt.jpg',
+  'samples/ballet-pas-de-chat-reference.jpg', 'samples/ballet-pas-de-chat-attempt.jpg',
   'samples/ballet-penche-reference.jpg', 'samples/ballet-penche-attempt.jpg',
+  'samples/ballet-port-de-bras-forward-reference.jpg', 'samples/ballet-port-de-bras-forward-attempt.jpg',
   'samples/ballet-retire-reference.jpg', 'samples/ballet-retire-attempt.jpg',
   'samples/ballet-reverence-reference.jpg', 'samples/ballet-reverence-attempt.jpg',
   'samples/ballet-second-plie-reference.jpg', 'samples/ballet-second-plie-attempt.jpg',
+  'samples/ballet-sous-sus-reference.jpg', 'samples/ballet-sous-sus-attempt.jpg',
+  'samples/ballet-tendu-derriere-reference.jpg', 'samples/ballet-tendu-derriere-attempt.jpg',
   'samples/ballet-tendu-devant-reference.jpg', 'samples/ballet-tendu-devant-attempt.jpg',
   'samples/ballet-tendu-seconde-reference.jpg', 'samples/ballet-tendu-seconde-attempt.jpg',
 ];

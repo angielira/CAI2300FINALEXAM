@@ -25,6 +25,10 @@
     r.ranking = [{ id: 'ref-arabesque', name: 'Arabesque', total: r.score.total }, { id: 'x', name: 'Penché', total: 38 }];
     return r;
   };
+  // Arabesque is an Intermediate pose: locked for a new user, so its buttons are disabled until the teacher switch is on.
+  check('locked level disables its buttons', document.querySelector('.sample[data-src="samples/ballet-arabesque-attempt.jpg"]').disabled);
+  document.getElementById('unlock-all').click();
+  check('teacher switch enables them', !document.querySelector('.sample[data-src="samples/ballet-arabesque-attempt.jpg"]').disabled);
   document.querySelector('.sample[data-src="samples/ballet-arabesque-attempt.jpg"]').click();
   for (let i = 0; i < 80 && document.getElementById('score-row').hidden; i++) await new Promise((r) => setTimeout(r, 100));
   for (let i = 0; i < 80 && !document.querySelector('#tab-history .hrow'); i++) await new Promise((r) => setTimeout(r, 100));
@@ -37,8 +41,10 @@
   check('history row rendered', !!document.querySelector('#tab-history .hrow'));
   check('library poses sent for recognition', sentCandidates && sentCandidates.length === 1 && sentCandidates[0].name === 'Arabesque');
   check('recognised pose shown', /Looks most like: Arabesque/.test(document.getElementById('ranking').textContent));
-  check('gallery shows 16 poses', document.querySelectorAll('#samples .pose').length === 16);
+  check('gallery shows 24 poses', document.querySelectorAll('#samples .pose').length === 24);
+  check('verdict uses the Intermediate pass mark', new RegExp(`^${fx.result.score.total >= 70 ? 'Passed' : 'Not passed yet'} · Intermediate`).test(document.getElementById('level-verdict').textContent));
   check('perf line mentions 0 Mats', /Mats still in memory: 0/.test(document.getElementById('perf').textContent));
+  document.getElementById('unlock-all').click();            // leave the teacher switch off again
   window.scrollTo(0, 0);
   return out.join('\n') + '\nscore=' + document.getElementById('score').textContent + ' coach="' + document.getElementById('coach').textContent + '"';
 })()

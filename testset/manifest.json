@@ -23,167 +23,347 @@
     "tendu-seconde": "Tendu à la seconde",
     "fourth-croise": "Fourth position croisé",
     "grand-jete": "Grand jeté",
-    "reverence": "Révérence"
+    "reverence": "Révérence",
+    "grand-plie-first": "Grand plié in first",
+    "tendu-derriere": "Tendu derrière",
+    "sous-sus": "Sous-sus",
+    "cambre": "Cambré back",
+    "port-de-bras-forward": "Port de bras forward",
+    "pas-de-chat": "Pas de chat",
+    "cabriole": "Cabriole devant",
+    "arabesque-allongee": "Arabesque allongée"
+  },
+  "levels": {
+    "beginner": {
+      "name": "Beginner",
+      "pass": 65,
+      "poses": [
+        "first-bras-bas",
+        "second-plie",
+        "fifth-en-haut",
+        "fourth-croise",
+        "grand-plie-first",
+        "tendu-devant",
+        "tendu-seconde",
+        "tendu-derriere"
+      ]
+    },
+    "intermediate": {
+      "name": "Intermediate",
+      "pass": 70,
+      "poses": [
+        "retire",
+        "sous-sus",
+        "cambre",
+        "port-de-bras-forward",
+        "developpe-devant",
+        "attitude-devant",
+        "arabesque",
+        "reverence"
+      ]
+    },
+    "advanced": {
+      "name": "Advanced",
+      "pass": 80,
+      "poses": [
+        "a-la-seconde",
+        "ecarte",
+        "attitude",
+        "penche",
+        "arabesque-allongee",
+        "cabriole",
+        "pas-de-chat",
+        "grand-jete"
+      ]
+    }
   },
   "images": [
     {
       "file": "test-arabesque-sloppy.jpg",
       "pose": "arabesque",
+      "level": "intermediate",
       "condition": "sloppy"
     },
     {
       "file": "test-arabesque-mirrored.jpg",
       "pose": "arabesque",
+      "level": "intermediate",
       "condition": "mirrored"
     },
     {
       "file": "test-penche-sloppy.jpg",
       "pose": "penche",
+      "level": "advanced",
       "condition": "sloppy"
     },
     {
       "file": "test-penche-busy.jpg",
       "pose": "penche",
+      "level": "advanced",
       "condition": "busy"
     },
     {
       "file": "test-attitude-sloppy.jpg",
       "pose": "attitude",
+      "level": "advanced",
       "condition": "sloppy"
     },
     {
       "file": "test-attitude-dim.jpg",
       "pose": "attitude",
+      "level": "advanced",
       "condition": "dim"
     },
     {
       "file": "test-attitude-devant-sloppy.jpg",
       "pose": "attitude-devant",
+      "level": "intermediate",
       "condition": "sloppy"
     },
     {
       "file": "test-attitude-devant-tilted.jpg",
       "pose": "attitude-devant",
+      "level": "intermediate",
       "condition": "tilted"
     },
     {
       "file": "test-developpe-devant-sloppy.jpg",
       "pose": "developpe-devant",
+      "level": "intermediate",
       "condition": "sloppy"
     },
     {
       "file": "test-developpe-devant-mirrored.jpg",
       "pose": "developpe-devant",
+      "level": "intermediate",
       "condition": "mirrored"
     },
     {
       "file": "test-a-la-seconde-sloppy.jpg",
       "pose": "a-la-seconde",
+      "level": "advanced",
       "condition": "sloppy"
     },
     {
       "file": "test-a-la-seconde-busy.jpg",
       "pose": "a-la-seconde",
+      "level": "advanced",
       "condition": "busy"
     },
     {
       "file": "test-ecarte-sloppy.jpg",
       "pose": "ecarte",
+      "level": "advanced",
       "condition": "sloppy"
     },
     {
       "file": "test-ecarte-dim.jpg",
       "pose": "ecarte",
+      "level": "advanced",
       "condition": "dim"
     },
     {
       "file": "test-retire-sloppy.jpg",
       "pose": "retire",
+      "level": "intermediate",
       "condition": "sloppy"
     },
     {
       "file": "test-retire-tilted.jpg",
       "pose": "retire",
+      "level": "intermediate",
       "condition": "tilted"
     },
     {
       "file": "test-first-bras-bas-sloppy.jpg",
       "pose": "first-bras-bas",
+      "level": "beginner",
       "condition": "sloppy"
     },
     {
       "file": "test-first-bras-bas-mirrored.jpg",
       "pose": "first-bras-bas",
+      "level": "beginner",
       "condition": "mirrored"
     },
     {
       "file": "test-fifth-en-haut-sloppy.jpg",
       "pose": "fifth-en-haut",
+      "level": "beginner",
       "condition": "sloppy"
     },
     {
       "file": "test-fifth-en-haut-busy.jpg",
       "pose": "fifth-en-haut",
+      "level": "beginner",
       "condition": "busy"
     },
     {
       "file": "test-second-plie-sloppy.jpg",
       "pose": "second-plie",
+      "level": "beginner",
       "condition": "sloppy"
     },
     {
       "file": "test-second-plie-dim.jpg",
       "pose": "second-plie",
+      "level": "beginner",
       "condition": "dim"
     },
     {
       "file": "test-tendu-devant-sloppy.jpg",
       "pose": "tendu-devant",
+      "level": "beginner",
       "condition": "sloppy"
     },
     {
       "file": "test-tendu-devant-tilted.jpg",
       "pose": "tendu-devant",
+      "level": "beginner",
       "condition": "tilted"
     },
     {
       "file": "test-tendu-seconde-sloppy.jpg",
       "pose": "tendu-seconde",
+      "level": "beginner",
       "condition": "sloppy"
     },
     {
       "file": "test-tendu-seconde-mirrored.jpg",
       "pose": "tendu-seconde",
+      "level": "beginner",
       "condition": "mirrored"
     },
     {
       "file": "test-fourth-croise-sloppy.jpg",
       "pose": "fourth-croise",
+      "level": "beginner",
       "condition": "sloppy"
     },
     {
       "file": "test-fourth-croise-busy.jpg",
       "pose": "fourth-croise",
+      "level": "beginner",
       "condition": "busy"
     },
     {
       "file": "test-grand-jete-sloppy.jpg",
       "pose": "grand-jete",
+      "level": "advanced",
       "condition": "sloppy"
     },
     {
       "file": "test-grand-jete-dim.jpg",
       "pose": "grand-jete",
+      "level": "advanced",
       "condition": "dim"
     },
     {
       "file": "test-reverence-sloppy.jpg",
       "pose": "reverence",
+      "level": "intermediate",
       "condition": "sloppy"
     },
     {
       "file": "test-reverence-tilted.jpg",
       "pose": "reverence",
+      "level": "intermediate",
+      "condition": "tilted"
+    },
+    {
+      "file": "test-grand-plie-first-sloppy.jpg",
+      "pose": "grand-plie-first",
+      "level": "beginner",
+      "condition": "sloppy"
+    },
+    {
+      "file": "test-grand-plie-first-mirrored.jpg",
+      "pose": "grand-plie-first",
+      "level": "beginner",
+      "condition": "mirrored"
+    },
+    {
+      "file": "test-tendu-derriere-sloppy.jpg",
+      "pose": "tendu-derriere",
+      "level": "beginner",
+      "condition": "sloppy"
+    },
+    {
+      "file": "test-tendu-derriere-busy.jpg",
+      "pose": "tendu-derriere",
+      "level": "beginner",
+      "condition": "busy"
+    },
+    {
+      "file": "test-sous-sus-sloppy.jpg",
+      "pose": "sous-sus",
+      "level": "intermediate",
+      "condition": "sloppy"
+    },
+    {
+      "file": "test-sous-sus-dim.jpg",
+      "pose": "sous-sus",
+      "level": "intermediate",
+      "condition": "dim"
+    },
+    {
+      "file": "test-cambre-sloppy.jpg",
+      "pose": "cambre",
+      "level": "intermediate",
+      "condition": "sloppy"
+    },
+    {
+      "file": "test-cambre-tilted.jpg",
+      "pose": "cambre",
+      "level": "intermediate",
+      "condition": "tilted"
+    },
+    {
+      "file": "test-port-de-bras-forward-sloppy.jpg",
+      "pose": "port-de-bras-forward",
+      "level": "intermediate",
+      "condition": "sloppy"
+    },
+    {
+      "file": "test-port-de-bras-forward-mirrored.jpg",
+      "pose": "port-de-bras-forward",
+      "level": "intermediate",
+      "condition": "mirrored"
+    },
+    {
+      "file": "test-pas-de-chat-sloppy.jpg",
+      "pose": "pas-de-chat",
+      "level": "advanced",
+      "condition": "sloppy"
+    },
+    {
+      "file": "test-pas-de-chat-busy.jpg",
+      "pose": "pas-de-chat",
+      "level": "advanced",
+      "condition": "busy"
+    },
+    {
+      "file": "test-cabriole-sloppy.jpg",
+      "pose": "cabriole",
+      "level": "advanced",
+      "condition": "sloppy"
+    },
+    {
+      "file": "test-cabriole-dim.jpg",
+      "pose": "cabriole",
+      "level": "advanced",
+      "condition": "dim"
+    },
+    {
+      "file": "test-arabesque-allongee-sloppy.jpg",
+      "pose": "arabesque-allongee",
+      "level": "advanced",
+      "condition": "sloppy"
+    },
+    {
+      "file": "test-arabesque-allongee-tilted.jpg",
+      "pose": "arabesque-allongee",
+      "level": "advanced",
       "condition": "tilted"
     }
   ]

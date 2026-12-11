@@ -77,10 +77,14 @@
         </button>
       </div>
 
-      <h3 class="sub">Ballet pose gallery: 16 poses</h3>
-      <button id="btn-add-all" class="btn btn-wide btn-primary" type="button" disabled>Add all 16 poses to my library</button>
-      <div class="poses" id="samples" role="list" aria-label="Ballet pose samples"></div>
-      <p class="hint small">Each pose has a <em>reference</em> photo and an <em>attempt</em> photo. Add the poses to your library, then open any attempt: the app scores it and recognises which pose it is.</p>
+      <h3 class="sub">Ballet pose gallery: 24 poses in 3 levels</h3>
+      <button id="btn-add-all" class="btn btn-wide btn-primary" type="button" disabled>Add all 24 poses to my library</button>
+      <div class="segmented level-tabs" id="level-tabs" role="tablist" aria-label="Level of training"></div>
+      <div class="poses" id="samples" aria-label="Ballet pose samples by level"></div>
+      <p class="hint small" id="autosave-note" hidden>Saving attempts is off, so passes are not recorded and levels will not unlock.</p>
+      <label class="toggle teacher"><input id="unlock-all" type="checkbox"><span class="switch" aria-hidden="true"></span>
+        <span>Unlock all levels <small>(teacher / preview: opens every level without changing her progress)</small></span></label>
+      <p class="hint small">Each pose has a <em>reference</em> photo and an <em>attempt</em> photo. Add the poses to your library, then open any attempt: the app scores it, recognises which pose it is, and says whether it passed its level. Pass 5 of 8 Beginner poses to unlock Intermediate, and 5 of 8 Intermediate poses to unlock Advanced.</p>
     </section>
 
     <!-- 2. Compare & settings -->
@@ -137,6 +141,7 @@
         <div class="ring" id="ring" style="--p:0"><span id="score">0</span><small>%</small></div>
         <div class="score-text">
           <strong id="score-title">Match</strong>
+          <p id="level-verdict" class="verdict" hidden></p>
           <p id="coach"></p>
         </div>
       </div>
@@ -150,7 +155,7 @@
           <span>Save this as a reference shape</span>
           <input id="ref-name" list="ref-names" placeholder="e.g. Arabesque" maxlength="40">
           <datalist id="ref-names">
-            <option value="Arabesque"><option value="À la seconde"><option value="Retiré"><option value="Attitude"><option value="Développé devant"><option value="Fifth position, arms en haut"><option value="Penché">
+            <option value="Arabesque"><option value="À la seconde"><option value="Retiré"><option value="Attitude"><option value="Développé devant"><option value="Fifth position, arms en haut"><option value="Penché"><option value="Sous-sus"><option value="Cambré back"><option value="Pas de chat">
           </datalist>
         </label>
         <button id="btn-save-ref" class="btn btn-primary" type="button">Save reference</button>

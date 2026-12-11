@@ -2,18 +2,19 @@
  *
  * Runs the app's real pipeline (shape.worker.js + js/pipeline.js) on the labelled
  * test set in testset/manifest.json, in the visitor's own browser:
- *   1. outline the 16 reference photos (samples/ballet-<pose>-reference.jpg)
- *   2. recognise every test photo against those 16 references
- *   3. report accuracy, accuracy per condition, the confusions, and two failures.
+ *   1. outline every reference photo listed in the manifest (samples/ballet-<pose>-reference.jpg; 24 poses)
+ *   2. recognise every test photo against all of those references
+ *   3. report accuracy, accuracy per level of training and per condition, the confusions, and two failures.
  * Nothing is uploaded; the photos come from this site and stay in this tab.
  */
 'use strict';
 (() => {
   const $ = (id) => document.getElementById(id);
   const OPTIONS = { cleanup: 3, threshold: null, grabcut: false };   // the app's defaults
+  let refCount = 0;                                                  // how many references the run compares against
 
   const WHY = {
-    mirrored: (t, p) => `The dancer faces the other way. All 16 references face one direction, and the score lines silhouettes up by height and centre without flipping them, so the working leg lands on the wrong side and ${p} overlaps better than ${t}. Comparing against a mirrored copy of each reference (cv.flip) would fix this.`,
+    mirrored: (t, p) => `The dancer faces the other way. All ${refCount} references face one direction, and the score lines silhouettes up by height and centre without flipping them, so the working leg lands on the wrong side and ${p} overlaps better than ${t}. Comparing against a mirrored copy of each reference (cv.flip) would fix this.`,
     busy: (t, p) => `The sofa, picture frame and door frame are as dark as the dancer's clothes, so Otsu's threshold puts them in the same group as her. The sofa touches her, so the largest outline is dancer and furniture joined into one shape, and that shape looks more like ${p} than ${t}. A plain wall works; on a busy wall, a single brightness cut cannot tell a dancer from a sofa.`,
     dim: (t, p) => `In dim light the dancer and the wall are closer in brightness and the noise grows, so the threshold leaves ragged edges and gaps in the thin limbs, and the outline looks more like ${p}.`,
     tilted: (t, p) => `The phone was propped at a tilt. The comparison lines shapes up by height and centre but not by rotation, so the whole outline is turned and overlaps ${p} better than ${t}.`,
@@ -74,13 +75,15 @@
       const names = manifest.names;
       const poses = Object.keys(names);
 
-      // 1. Outline the 16 references, exactly as "Add all 16 poses to my library" does.
+      // 1. Outline every reference, exactly as "Add all poses to my library" does.
       const candidates = [];
       for (const [i, pose] of poses.entries()) {
         status.textContent = `Outlining reference ${i + 1} of ${poses.length}…`;
         const r = await analyze(`samples/ballet-${pose}-reference.jpg`, []);
         if (r.ok) candidates.push({ id: pose, name: names[pose], points: r.points, aspect: r.metrics.aspect, solidity: r.metrics.solidity });
       }
+
+      refCount = candidates.length;
 
       // 2. Recognise every test photo.
       const results = [];
@@ -123,17 +126,27 @@
       return rs.length ? `<tr><th>${esc(c)}</th><td>${esc(manifest.conditions[c])}</td><td>${ok} / ${rs.length}</td><td>${pct(ok, rs.length)}</td></tr>` : '';
     }).join('');
 
+    // Accuracy per level of training (Beginner / Intermediate / Advanced), with each level's pass mark.
+    const levels = manifest.levels || {};
+    const levelRows = Object.keys(levels).map((id) => {
+      const rs = results.filter((r) => r.level === id);
+      const ok = rs.filter((r) => r.correct).length;
+      return rs.length ? `<tr><th>${esc(levels[id].name)}</th><td>${levels[id].poses.length} poses · pass mark ${levels[id].pass}%</td><td>${ok} / ${rs.length}</td><td>${pct(ok, rs.length)}</td></tr>` : '';
+    }).join('');
+
     const wrong = results.filter((r) => !r.correct);
-    const confusions = wrong.map((r) => `<li><b>${esc(names[r.pose])}</b> (${esc(r.condition)}) → read as <b>${esc(names[r.predicted] || 'no shape found')}</b>: ${r.topScore}% vs ${r.ownScore}% for the right pose</li>`).join('');
+    const confusions = wrong.map((r) => `<li><b>${esc(names[r.pose])}</b> (${esc(r.condition)}${levels[r.level] ? `, ${esc(levels[r.level].name)}` : ''}) → read as <b>${esc(names[r.predicted] || 'no shape found')}</b>: ${r.topScore}% vs ${r.ownScore}% for the right pose</li>`).join('');
 
     $('eval-results').innerHTML = `
       <div class="eval-score">
-        <div><b>${pct(right, n)}</b><span>accuracy</span></div>
+        <div><b>${pct(right, n)}</b><span>accuracy over ${refCount} poses</span></div>
         <div><b>${right} / ${n}</b><span>photos recognised correctly</span></div>
         <div><b>${Math.round(avgMs)} ms</b><span>per photo, on this device</span></div>
       </div>
+      ${levelRows ? `<h3>By level of training</h3>
+      <table class="eval-table" id="eval-by-level"><thead><tr><th>Level</th><th>What is in it</th><th>Correct</th><th>Accuracy</th></tr></thead><tbody>${levelRows}</tbody></table>` : ''}
       <h3>By condition</h3>
-      <table class="eval-table"><thead><tr><th>Condition</th><th>What is different</th><th>Correct</th><th>Accuracy</th></tr></thead><tbody>${rows}</tbody></table>
+      <table class="eval-table" id="eval-by-condition"><thead><tr><th>Condition</th><th>What is different</th><th>Correct</th><th>Accuracy</th></tr></thead><tbody>${rows}</tbody></table>
       <h3>Every mistake</h3>
       ${wrong.length ? `<ul class="eval-list">${confusions}</ul>` : '<p>No mistakes on this run.</p>'}
       <h3>All ${n} test photos</h3>
@@ -162,7 +175,12 @@
       img.src = `testset/${r.file}`;
       img.alt = `Test photo: ${names[r.pose]}, ${r.condition}`;
       div.appendChild(img);
-      if (r.canvas) div.appendChild(r.canvas);
+      if (r.canvas) {                       // a copy: appendChild would move the canvas out of the grid above
+        const copy = document.createElement('canvas');
+        copy.width = r.canvas.width; copy.height = r.canvas.height;
+        copy.getContext('2d').drawImage(r.canvas, 0, 0);
+        div.appendChild(copy);
+      }
       const why = (WHY[r.condition] || WHY.sloppy)(names[r.pose], names[r.predicted] || 'nothing');
       div.insertAdjacentHTML('beforeend', `<div><h3>Failure ${i + 1}: ${esc(names[r.pose])}, read as ${esc(names[r.predicted] || 'no shape')}</h3>
         <p class="muted">${esc(manifest.conditions[r.condition])} · scored ${r.topScore}% for the wrong pose, ${r.ownScore}% for the right one.</p>

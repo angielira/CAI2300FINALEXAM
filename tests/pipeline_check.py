@@ -1,5 +1,5 @@
 """Check the Ballet Pose Matcher vision pipeline with Python OpenCV.
-Score = aligned-silhouette overlap (main) + proportions + openness. The test: every\nattempt photo must score highest against its own reference (16 ballet poses).\nScoring: matchShapes (Hu moments)
+Score = aligned-silhouette overlap (main) + proportions + openness. The test: every\nattempt photo must score highest against its own reference (all 24 ballet poses).\nScoring: matchShapes (Hu moments)
 is reported too, but not scored: its higher-order Hu terms flip sign on thin-limbed poses.
 
 This mirrors js/pipeline.js step for step (same functions, same parameters), so it

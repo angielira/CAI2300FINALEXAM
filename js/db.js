@@ -6,7 +6,8 @@
  *               index "byName" (name), index "byCreated" (createdAt)
  *   attempts    { id, createdAt, refId, refName, score, parts, metrics, ms, originalBlob, resultBlob, thumbBlob }
  *               index "byCreated" (createdAt), index "byRef" (refId)
- *   settings    { key, ...values }
+ *   settings    { key, ...values }   (prefs also hold `level` and `unlockAll` since 2026-12-10: new fields
+ *               in an existing row, not a schema change; levels progress is derived from `attempts`)
  * Every read/write runs inside its own short transaction. Nothing awaits non-IDB
  * work while a transaction is open (that would make it inactive).
  */
